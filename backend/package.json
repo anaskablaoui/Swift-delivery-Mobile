@@ -1,0 +1,25 @@
+{
+  "name": "swiftdeliver",
+  "version": "1.0.0",
+  "description": "application de gestion de livraison dont le but et de faciliter et ameliorer la la gestion et l'experience de client",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.18.1",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.22.6",
+    "nodemon": "^3.1.14",
+    "sequelize": "^6.37.8",
+    "sequelize-cli": "^6.6.5",
+    "socket.io": "^4.8.3",
+    "ua-parser-js": "^2.0.10"
+  }
+}
