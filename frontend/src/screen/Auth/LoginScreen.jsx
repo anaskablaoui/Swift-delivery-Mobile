@@ -21,8 +21,9 @@ import {
   ArrowRight,
 } from 'lucide-react-native';
 
-import { saveAuthData, getAuthData, removeAuthData } from '../services/storageService';
- import axios from 'axios';
+import { saveAuthData, getAuthData, removeAuthData } from '../../services/storageService.js';
+import axios from 'axios';
+import {useAuth} from '../../Context/authContext.jsx'
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
@@ -30,17 +31,18 @@ export default function LoginScreen({ navigation }) {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [focusedInput, setFocusedInput] = useState(null);
+  const {login} = useAuth()
 
   const handleLogin = () => {
     const data = { email, password }
     console.log('Connexion :', data);
-    axios.post('http://localhost:3000/api/auth/login',data).then((response)=>{
+    axios.post('http://192.168.1.24:3000/api/auth/login',data).then(async (response)=>{
       console.log('Réponse du serveur :', response.data);
-      saveAuthData  (response.data).then(()=>{
-        console.log('donne enregistre avec succes')
-      }).catch((error)=>{
-        console.log("erreur d'autehntification", error)
-      })
+      await login(response.data)
+      console.log('login succed ');
+
+    }).catch((error)=>{
+      console.log('erreur',error);
     })
 
   };
@@ -84,7 +86,7 @@ export default function LoginScreen({ navigation }) {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.tab}
-                    onPress={() => navigation?.navigate('Register')}
+                    onPress={() => navigation.navigate('register')}
                   >
                     <Text style={styles.inactiveTabText}>Inscription</Text>
                   </TouchableOpacity>
@@ -184,7 +186,7 @@ export default function LoginScreen({ navigation }) {
                 {/* Lien vers Inscription */}
                 <View style={styles.footerRow}>
                   <Text style={styles.footerText}>Pas encore de compte ? </Text>
-                  <TouchableOpacity onPress={() => navigation?.navigate('Register')}>
+                  <TouchableOpacity onPress={() => navigation.navigate('register')}>
                     <Text style={styles.footerLink}>Créer un compte</Text>
                   </TouchableOpacity>
                 </View>

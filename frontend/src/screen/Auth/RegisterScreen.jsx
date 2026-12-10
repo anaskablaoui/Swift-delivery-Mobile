@@ -68,7 +68,7 @@ export default function RegisterScreen({ navigation }) {
                 <View style={styles.tabContainer}>
                   <TouchableOpacity
                     style={styles.tab}
-                    onPress={() => navigation?.navigate('Login')}
+                    onPress={() => navigation?.navigate('login')}
                   >
                     <Text style={styles.inactiveTabText}>Connexion</Text>
                   </TouchableOpacity>
@@ -247,7 +247,7 @@ export default function RegisterScreen({ navigation }) {
                 {/* Lien vers Connexion */}
                 <View style={styles.footerRow}>
                   <Text style={styles.footerText}>Déjà inscrit ? </Text>
-                  <TouchableOpacity onPress={() => navigation?.navigate('Login')}>
+                  <TouchableOpacity onPress={() => navigation?.navigate('login')}>
                     <Text style={styles.footerLink}>Se connecter</Text>
                   </TouchableOpacity>
                 </View>
