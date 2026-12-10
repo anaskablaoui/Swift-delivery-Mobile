@@ -17,15 +17,20 @@ export default function App() {
   }
   
   if(!authData){
+    console.log("authData is null");
     return <AuthNavigation />;
   }
   else {
     switch (authData.user.role) {
+
       case 'admin':
+        console.log("authData is admin");
         return <AdminNavigation />;
       case 'client':
+        console.log("authData is client");
         return <ClientNavition />;
       case 'livreur':
+        console.log("authData is livreur");
         return <livreurNavigation />;
       default:
         return <AuthNavigation />;
