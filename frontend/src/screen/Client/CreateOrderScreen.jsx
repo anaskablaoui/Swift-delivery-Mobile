@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react-native';
 
-const DELIVERY_TYPES = ['Standard', 'Express', 'Fragile'];
+
 
 export default function CreateOrderScreen({ navigation }) {
   // General
