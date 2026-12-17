@@ -100,7 +100,7 @@ export default function OrdersScreen({ navigation }) {
       <TouchableOpacity
         style={styles.card}
         activeOpacity={0.8}
-        onPress={() => navigation?.navigate('OrderDetails', { order: item })}
+        onPress={() => navigation?.navigate('DeliveryInformationScreen', { id: item.id })}
       >
         {/* Top Row: Order ID + Status Badge */}
         <View style={styles.cardTopRow}>

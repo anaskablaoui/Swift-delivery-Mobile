@@ -74,13 +74,19 @@ export default function DeliveryInformationScreen({ navigation, route }) {
     };
     console.log('Informations validées :', payload);
 
-    axios.put(`http://192.168.1.48:3000/api/commandes/${id}`  ,{ headers: {accessToken:authData.accessToken}})
+    axios.put(`http://192.168.1.48:3000/api/commandes/${id}`  ,payload,{ headers: {accessToken:authData.accessToken}})
       .then((response)=>{
         console.log('it worked');
         DevSettings.reload();
       })
   };
 
+  const handleDelete =()=>{
+    axios.delete(`http://192.168.1.48:3000/api/commandes/${id}`,{headers: {accessToken:authData.accessToken}})
+      .then((response)=>{
+        console.log('commande delted');
+      })
+  }
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
@@ -298,6 +304,14 @@ export default function DeliveryInformationScreen({ navigation, route }) {
               onPress={handleValidate}
             >
               <Text style={styles.validateButtonText}>Valider</Text>
+            </TouchableOpacity>
+          </View>
+          <View>
+            <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleDelete}
+            >
+              <Text> Supprimer</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

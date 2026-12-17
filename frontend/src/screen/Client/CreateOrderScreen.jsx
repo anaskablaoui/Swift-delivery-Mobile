@@ -10,6 +10,8 @@ import {
   Platform,
   StatusBar,
   Modal,
+  Alert,
+  
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -21,7 +23,11 @@ import {
   FileText,
   X,
 } from 'lucide-react-native';
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
 
+// Valeurs de l'ENUM type_commande côté backend
+const DELIVERY_TYPES = ['restaurant', 'pharmacie', 'colis', 'courses'];
 
 
 export default function CreateOrderScreen({ navigation }) {
@@ -48,6 +54,8 @@ export default function CreateOrderScreen({ navigation }) {
   // Placeholder modal state until you wire your map API
   const [mapTarget, setMapTarget] = useState(null); // 'pickup' | 'dropoff' | null
 
+  const {authData} = useAuth()
+
   const handleOpenMapPicker = (target) => {
     setMapTarget(target);
     // Hook your map modal / screen here and set pickupCoords / dropoffCoords + address
@@ -69,27 +77,35 @@ export default function CreateOrderScreen({ navigation }) {
   };
 
   const handleSubmit = () => {
-    const orderPayload = {
-      deliveryType,
-      pickup: {
-        contactName: pickupContact,
-        address: pickupAddress,
-        phone: pickupPhone,
-        coordinates: pickupCoords,
-      },
-      dropoff: {
-        contactName: dropoffContact,
-        address: dropoffAddress,
-        phone: dropoffPhone,
-        coordinates: dropoffCoords,
-      },
-      details: {
-        postalCode,
-        driverNotes,
-      },
+    if (!DELIVERY_TYPES.includes(deliveryType)) {
+      Alert.alert('Type manquant', 'Veuillez sélectionner le type de livraison.');
+      return;
+    }
+
+    const payload = {
+    type_commande: deliveryType,
+    nom_retrait: pickupContact,
+    adresse_retrait: pickupAddress,
+    latitude_retrait: "",
+    longitude_retrait: "",
+    telephone_retrait: pickupPhone,
+    nom_livraison: dropoffContact,
+    adresse_livraison: dropoffAddress,
+    latitude_livraison: "",
+    longitude_livraison: "",
+    telephone_livraison: dropoffPhone,
+    instructionSpecial: driverNotes,
+    codePostal: postalCode,
     };
 
-    console.log('Nouvelle commande :', orderPayload);
+    axios.post(`http://192.168.1.48:3000/api/commandes`, payload, {headers: {accessToken: authData?.accessToken}})
+      .then((response)=>{
+        console.log('created successfully');
+        navigation.goBack()
+      }).catch((e)=>{
+        console.log('erreur de creation ', e?.response?.data || e.message);
+      })
+    console.log('Informations validées :', payload);
   };
 
   return (

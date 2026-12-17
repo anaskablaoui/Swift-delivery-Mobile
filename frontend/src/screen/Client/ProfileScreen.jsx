@@ -10,6 +10,7 @@ import {
   Platform,
   StatusBar,
   Image,
+  DevSettings
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -66,7 +67,14 @@ export default function ProfileScreen({ navigation }) {
   const handleUpdatePassword = () => {
     console.log('Mise à jour mot de passe :', { oldPassword, newPassword, confirmPassword });
     // Logique de changement de mot de passe
-    alert('Mot de passe mis à jour avec succès !');
+    axios.put(`http://192.168.1.48:3000/api/auth/password`,{oldPassword,newPassword,confirmPassword}, {headers:{accessToken:authData.accessToken}})
+    .then((response)=>{
+      alert('Mot de passe mis à jour avec succès !');
+
+    }).catch((e)=>{
+      console.log('erreur de modificatiomn de password ',e)
+    });
+    
     setOldPassword('');
     setNewPassword('');
     setConfirmPassword('');
@@ -74,8 +82,13 @@ export default function ProfileScreen({ navigation }) {
 
   const handleUpdateInfo = () => {
     console.log('Mise à jour informations :', { editPhone, editEmail });
-    setProfileData((prev) => ({ ...prev, telephone: editPhone, email: editEmail }));
-    alert('Informations personnelles mises à jour !');
+    axios.put(`http://192.168.1.48:3000/api/auth/me`,{telephone:editPhone,email:editEmail},{headers:{accessToken:authData.accessToken}})
+      .then((response)=>{
+        alert('Informations personnelles mises à jour !');
+        DevSettings.reload();
+      })
+
+    
   };
 
   const handleImportImage = () => {
