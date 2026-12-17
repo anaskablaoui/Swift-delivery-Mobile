@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   StatusBar,
 } from 'react-native';
@@ -19,7 +18,8 @@ import {
   MapPin,
   ChevronRight,
 } from 'lucide-react-native';
-import CustomTabBar from './CustomTabBar'; // Adjust path if needed
+
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const TODAY_DELIVERIES = [
   {
@@ -196,8 +196,6 @@ export default function HomeScreen({ navigation }) {
         </View>
       </ScrollView>
 
-      {/* Floating Bottom Navigation Bar */}
-      <CustomTabBar activeTab={activeTab} onTabPress={handleTabPress} />
     </SafeAreaView>
   );
 }

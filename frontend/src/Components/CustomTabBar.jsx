@@ -4,7 +4,7 @@ import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import ProfileScreen from '../screen/Client/ProfileScreen';
 import HomeScreen from '../screen/Client/HomeScreen';
-import DeliveryInformationScreen from '../screen/Client/DeliveryInformationScreen';
+import OrderScreen from '../screen/Client/OrderScreen';
 
 // Custom minimal icons matching your second screenshot
 const OrdersIcon = ({ color }) => (
@@ -111,7 +111,7 @@ export default function CustomTabBar() {
       />
       <Tab.Screen
         name="commandes"
-        component={DeliveryInformationScreen}
+        component={OrderScreen}
         options={{
           tabBarIcon: ({ color, focused }) => (
             <AnimatedTabIcon

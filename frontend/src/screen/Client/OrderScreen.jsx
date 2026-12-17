@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState,useEffect } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   StatusBar,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ListFilter,
   ChevronDown,
@@ -15,96 +15,86 @@ import {
   Clock,
   ChevronRight,
 } from 'lucide-react-native';
-
-const ORDERS_DATA = [
-  {
-    id: '#CMD-1042',
-    address: '12 Rue des Lilas, Lyon',
-    time: '10:15',
-    status: 'À livrer',
-    type: 'pending',
-  },
-  {
-    id: '#CMD-1041',
-    address: '8 Avenue de la République, Lyon',
-    time: '11:30',
-    status: 'En cours',
-    type: 'in_progress',
-  },
-  {
-    id: '#CMD-1040',
-    address: '25 Boulevard Saint-Exupéry, Lyon',
-    time: '13:45',
-    status: 'Livrée',
-    type: 'delivered',
-  },
-  {
-    id: '#CMD-1039',
-    address: '5 Rue de la Paix, Villeurbanne',
-    time: '15:20',
-    status: 'À livrer',
-    type: 'pending',
-  },
-  {
-    id: '#CMD-1038',
-    address: '14 Place Bellecour, Lyon',
-    time: '16:10',
-    status: 'En cours',
-    type: 'in_progress',
-  },
-  {
-    id: '#CMD-1037',
-    address: '3 Rue du Rhône, Lyon',
-    time: '17:45',
-    status: 'Livrée',
-    type: 'delivered',
-  },
-];
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
 
 const FILTER_OPTIONS = [
   { key: 'all', label: 'Toutes' },
-  { key: 'pending', label: 'À livrer' },
-  { key: 'in_progress', label: 'En cours' },
-  { key: 'delivered', label: 'Livrée' },
+  { key: 'en_attente', label: 'En attente' },
+  { key: 'assignee', label: 'Assignée' },
+  { key: 'en_retrait', label: 'En retrait' },
+  { key: 'recuperee', label: 'Récupérée' },
+  { key: 'livree', label: 'Livrée' },
+  { key: 'annulee', label: 'Annulée' },
 ];
 
 export default function OrdersScreen({ navigation }) {
+  const [listOrder, setListOrder] = useState([]);
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+  const { authData } = useAuth();
 
-  const filteredOrders =
-    selectedFilter === 'all'
-      ? ORDERS_DATA
-      : ORDERS_DATA.filter((item) => item.type === selectedFilter);
+  useEffect(() => {
+    if (!authData?.accessToken) {
+      setErrorMessage('Votre session est expirée. Veuillez vous reconnecter.');
+      setIsLoading(false);
+      return;
+    }
+
+    axios.get('http://192.168.1.48:3000/api/commandes', {
+      headers: { accessToken: authData.accessToken },
+    })
+      .then((response) => {
+        if (!Array.isArray(response.data)) {
+          throw new Error('La réponse des commandes doit être une liste.');
+        }
+        setListOrder(response.data);
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        console.error('Erreur lors du chargement des commandes :', error);
+        setErrorMessage('Impossible de charger vos commandes.');
+      })
+      .finally(() => setIsLoading(false));
+  }, [authData?.accessToken]);
 
   const currentFilterLabel =
-    selectedFilter === 'all'
-      ? 'Filtrer'
-      : FILTER_OPTIONS.find((f) => f.key === selectedFilter)?.label;
+    FILTER_OPTIONS.find((option) => option.key === selectedFilter)?.label ?? 'Toutes';
+  const filteredOrders = selectedFilter === 'all'
+    ? listOrder
+    : listOrder.filter((order) => order.Statut === selectedFilter);
+
 
   const getStatusStyle = (type) => {
     switch (type) {
-      case 'pending':
+      case 'livree':
         return {
-          badge: { backgroundColor: '#DCFCE7' },
+          badge: { backgroundColor: '#dcfcde' },
           text: { color: '#15803D' },
         };
-      case 'in_progress':
+      case 'annulee':
         return {
-          badge: { backgroundColor: '#2563EB' },
+          badge: { backgroundColor: '#eb2525' },
           text: { color: '#FFFFFF' },
         };
-      case 'delivered':
       default:
         return {
-          badge: { backgroundColor: '#D1D5DB' },
-          text: { color: '#374151' },
+          badge: { backgroundColor: '#085eff' },
+          text: { color: '#FFFFFF' },
         };
     }
   };
 
   const renderOrderCard = ({ item }) => {
-    const statusStyle = getStatusStyle(item.type);
+    const statusStyle = getStatusStyle(item.Statut);
+    const statusLabel = FILTER_OPTIONS.find((option) => option.key === item.Statut)?.label
+      ?? item.Statut
+      ?? 'Inconnu';
+    const createdAt = item.created_at
+      ? new Date(item.created_at).toLocaleString('fr-FR')
+      : 'Date inconnue';
 
     return (
       <TouchableOpacity
@@ -114,10 +104,10 @@ export default function OrdersScreen({ navigation }) {
       >
         {/* Top Row: Order ID + Status Badge */}
         <View style={styles.cardTopRow}>
-          <Text style={styles.orderId}>{item.id}</Text>
+          <Text style={styles.orderId}>Commande #{item.id}</Text>
           <View style={[styles.statusPill, statusStyle.badge]}>
             <Text style={[styles.statusText, statusStyle.text]}>
-              {item.status}
+              {statusLabel}
             </Text>
           </View>
         </View>
@@ -128,13 +118,26 @@ export default function OrdersScreen({ navigation }) {
             <View style={styles.metaRow}>
               <MapPin color="#6B7280" size={15} />
               <Text style={styles.metaText} numberOfLines={1}>
-                {item.address}
+                Retrait : {item.adresse_retrait}
+              </Text>
+            </View>
+
+            <View style={[styles.metaRow, { marginTop: 6 }]}>
+              <MapPin color="#6B7280" size={15} />
+              <Text style={styles.metaText} numberOfLines={1}>
+                Livraison : {item.adresse_livraison}
               </Text>
             </View>
 
             <View style={[styles.metaRow, { marginTop: 6 }]}>
               <Clock color="#6B7280" size={15} />
-              <Text style={styles.metaText}>{item.time}</Text>
+              <Text style={styles.metaText}>{createdAt}</Text>
+            </View>
+
+            <View style={[styles.metaRow, { marginTop: 6 }]}>
+              <Text style={styles.metaText}>
+                {item.type_commande} · {item.prixLivraison} €
+              </Text>
             </View>
           </View>
 
@@ -198,10 +201,15 @@ export default function OrdersScreen({ navigation }) {
       {/* Orders List */}
       <FlatList
         data={filteredOrders}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)}
         renderItem={renderOrderCard}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <Text style={styles.emptyMessage}>
+            {isLoading ? 'Chargement des commandes...' : errorMessage || 'Aucune commande à afficher.'}
+          </Text>
+        }
       />
     </SafeAreaView>
   );
@@ -330,5 +338,11 @@ const styles = StyleSheet.create({
     color: '#4B5563',
     marginLeft: 8,
     flexShrink: 1,
+  },
+  emptyMessage: {
+    paddingVertical: 24,
+    textAlign: 'center',
+    color: '#6B7280',
+    fontSize: 14,
   },
 });

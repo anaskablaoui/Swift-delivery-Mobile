@@ -5,13 +5,13 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
   Image,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   User,
   Lock,
@@ -22,15 +22,21 @@ import {
   Check,
   ShieldAlert,
 } from 'lucide-react-native';
+import axios from 'axios';
+import { getAuthData } from '../../services/storageService';
 
 export default function ProfileScreen({ navigation }) {
   // Informations utilisateur
-  const [profileData, setProfileData] = useState({
-    fullName: 'Marie Dupont',
-    email: 'nomPrenom@gmail.com',
-    phone: '0600606060',
-    role: 'client',
-  });
+  const [profileData, setProfileData] = useState({});
+
+  useEffect(() =>{
+    getAuthData().then((data)=>{
+      axios.get('http://126.168.1.41:3000/authRoute/me',data).then((response)=>{
+        setProfileData(response.data)
+      })
+    })
+    
+  })
 
   // États pour le changement de mot de passe
   const [oldPassword, setOldPassword] = useState('');
@@ -104,14 +110,14 @@ export default function ProfileScreen({ navigation }) {
             </View>
 
             <View style={styles.userInfo}>
-              <Text style={styles.userName}>{profileData.fullName}</Text>
+              <Text style={styles.userName}>{profileData.nom}{profileData.prenom}</Text>
               <View style={styles.metaRow}>
                 <Mail color="#6B7280" size={14} />
                 <Text style={styles.metaText}>{profileData.email}</Text>
               </View>
               <View style={styles.metaRow}>
                 <Phone color="#6B7280" size={14} />
-                <Text style={styles.metaText}>{profileData.phone}</Text>
+                <Text style={styles.metaText}>{profileData.telephone}</Text>
               </View>
             </View>
           </View>
