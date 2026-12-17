@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   StatusBar,
+  DevSettings,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -17,35 +18,67 @@ import {
   ChevronUp,
   MapPin,
 } from 'lucide-react-native';
+import { useAuth } from '../../Context/authContext';
+import axios from 'axios';
 
-const DELIVERY_TYPES = ['Standard', 'Express', 'Fragile'];
+// Valeurs de l'ENUM type_commande côté backend
+const DELIVERY_TYPES = ['restaurant', 'pharmacie', 'colis', 'courses'];
 
 export default function DeliveryInformationScreen({ navigation, route }) {
-  const deliveryTitle = route?.params?.title || 'Livraison A';
-  const statusLabel = route?.params?.status || 'En cours';
+  const id = route?.params?.id;
 
-  const [deliveryType, setDeliveryType] = useState('');
+  const [commande, setCommande] = useState(null);
+  const {authData} = useAuth();
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [postalCode, setPostalCode] = useState('');
-  const [pickupName, setPickupName] = useState('');
-  const [dropoffName, setDropoffName] = useState('');
-  const [pickupPhone, setPickupPhone] = useState('');
-  const [dropoffPhone, setDropoffPhone] = useState('');
-  const [pickupLocation, setPickupLocation] = useState('Casablanca');
-  const [dropoffLocation, setDropoffLocation] = useState('Casablanca');
+
+  // Met à jour un champ de la commande quand l'utilisateur modifie un input
+  const updateField = (field, value) => {
+    setCommande((prev) => ({ ...prev, [field]: value }));
+  };
+
+  useEffect(()=>{
+    if (!id) return;
+     if (!authData?.accessToken) {
+      setErrorMessage('Votre session est expirée. Veuillez vous reconnecter.');
+      setIsLoading(false);
+      return;
+    }
+
+    axios.get(`http://192.168.1.48:3000/api/commandes/${id}`  ,{ headers: {accessToken:authData.accessToken}})
+      .then((response) =>{
+        if(response.data)
+        {
+          setCommande(response.data)
+        }
+        setErrorMessage('')
+      })
+      .catch((e)=>{
+        console.error('Erreur lors du chargement des commandes :', e);
+        setErrorMessage('Impossible de charger vos commandes.');
+      })
+      .finally(() => setIsLoading(false))
+  },[id, authData?.accessToken])
 
   const handleValidate = () => {
     const payload = {
-      deliveryType,
-      postalCode,
-      pickupName,
-      dropoffName,
-      pickupPhone,
-      dropoffPhone,
-      pickupLocation,
-      dropoffLocation,
+      type_commande: commande?.type_commande,
+      codePostal: commande?.codePostal,
+      nom_retrait: commande?.nom_retrait,
+      nom_livraison: commande?.nom_livraison,
+      telephone_retrait: commande?.telephone_retrait,
+      telephone_livraison: commande?.telephone_livraison,
+      adresse_retrait: commande?.adresse_retrait,
+      adresse_livraison: commande?.adresse_livraison,
     };
     console.log('Informations validées :', payload);
+
+    axios.put(`http://192.168.1.48:3000/api/commandes/${id}`  ,{ headers: {accessToken:authData.accessToken}})
+      .then((response)=>{
+        console.log('it worked');
+        DevSettings.reload();
+      })
   };
 
   return (
@@ -73,9 +106,9 @@ export default function DeliveryInformationScreen({ navigation, route }) {
 
           {/* Header: Title + Status Badge */}
           <View style={styles.headerRow}>
-            <Text style={styles.screenTitle}>{deliveryTitle}</Text>
+            <Text style={styles.screenTitle}>Commande #{commande?.id}</Text>
             <View style={styles.statusPill}>
-              <Text style={styles.statusText}>{statusLabel}</Text>
+              <Text style={styles.statusText}>{commande?.Statut}</Text>
             </View>
           </View>
 
@@ -94,9 +127,10 @@ export default function DeliveryInformationScreen({ navigation, route }) {
               style={styles.segmentBtn}
               activeOpacity={0.85}
               onPress={() =>
-                navigation?.replace('DeliveryTracking', {
-                  title: deliveryTitle,
-                  status: statusLabel,
+                navigation?.replace('DeliveryTrackingScreen', {
+                  id: commande?.id,
+                  title: `Commande #${commande?.id}`,
+                  status: commande?.Statut,
                 })
               }
             >
@@ -118,11 +152,11 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                   <Text
                     style={[
                       styles.selectText,
-                      !deliveryType && styles.placeholderText,
+                      !commande?.type_commande && styles.placeholderText,
                     ]}
                     numberOfLines={1}
                   >
-                    {deliveryType || 'selectionner le type'}
+                    {commande?.type_commande || 'selectionner le type'}
                   </Text>
                   {dropdownOpen ? (
                     <ChevronUp color="#111827" size={16} />
@@ -138,7 +172,7 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                         key={type}
                         style={styles.dropdownItem}
                         onPress={() => {
-                          setDeliveryType(type);
+                          updateField('type_commande', type);
                           setDropdownOpen(false);
                         }}
                       >
@@ -156,8 +190,8 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                   placeholder="ex: 20200"
                   placeholderTextColor="#9CA3AF"
                   keyboardType="number-pad"
-                  value={postalCode}
-                  onChangeText={setPostalCode}
+                  value={commande?.codePostal}
+                  onChangeText={(v) => updateField('codePostal', v)}
                 />
               </View>
             </View>
@@ -170,8 +204,8 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                   style={styles.input}
                   placeholder="Nom Prenom"
                   placeholderTextColor="#9CA3AF"
-                  value={pickupName}
-                  onChangeText={setPickupName}
+                  value={commande?.nom_retrait}
+                  onChangeText={(v) => updateField('nom_retrait', v)}
                 />
               </View>
 
@@ -181,8 +215,8 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                   style={styles.input}
                   placeholder="Nom Prenom"
                   placeholderTextColor="#9CA3AF"
-                  value={dropoffName}
-                  onChangeText={setDropoffName}
+                  value={commande?.nom_livraison}
+                  onChangeText={(v) => updateField('nom_livraison', v)}
                 />
               </View>
             </View>
@@ -196,8 +230,8 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                   placeholder="0616161666"
                   placeholderTextColor="#9CA3AF"
                   keyboardType="phone-pad"
-                  value={pickupPhone}
-                  onChangeText={setPickupPhone}
+                  value={commande?.telephone_retrait}
+                  onChangeText={(v) => updateField('telephone_retrait', v)}
                 />
               </View>
 
@@ -208,8 +242,8 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                   placeholder="0616161666"
                   placeholderTextColor="#9CA3AF"
                   keyboardType="phone-pad"
-                  value={dropoffPhone}
-                  onChangeText={setDropoffPhone}
+                  value={commande?.telephone_livraison}
+                  onChangeText={(v) => updateField('telephone_livraison', v)}
                 />
               </View>
             </View>
@@ -222,8 +256,8 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                   style={styles.input}
                   placeholder="Casablanca"
                   placeholderTextColor="#9CA3AF"
-                  value={pickupLocation}
-                  onChangeText={setPickupLocation}
+                  value={commande?.adresse_retrait}
+                  onChangeText={(v) => updateField('adresse_retrait', v)}
                 />
                 <TouchableOpacity
                   style={styles.mapBadgeBtn}
@@ -241,8 +275,8 @@ export default function DeliveryInformationScreen({ navigation, route }) {
                   style={styles.input}
                   placeholder="Casablanca"
                   placeholderTextColor="#9CA3AF"
-                  value={dropoffLocation}
-                  onChangeText={setDropoffLocation}
+                  value={commande?.adresse_livraison}
+                  onChangeText={(v) => updateField('adresse_livraison', v)}
                 />
                 <TouchableOpacity
                   style={styles.mapBadgeBtn}

@@ -20,33 +20,43 @@ import {
 } from 'lucide-react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect } from 'react';
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
 
-const TODAY_DELIVERIES = [
-  {
-    id: '#CMD-1042',
-    time: '10:15',
-    address: '12 Rue des Lilas, Lyon',
-    status: 'À livrer',
-    type: 'pending',
-  },
-  {
-    id: '#CMD-1041',
-    time: '11:30',
-    address: '8 Avenue de la République, Lyon',
-    status: 'En cours',
-    type: 'in_progress',
-  },
-  {
-    id: '#CMD-1040',
-    time: '13:45',
-    address: '25 Boulevard Saint-Exupéry, Lyon',
-    status: 'Livrée',
-    type: 'delivered',
-  },
-];
 
 export default function HomeScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState('home');
+  const [todayDelivery, setTodayDelivery] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+  const {authData} = useAuth()
+  useEffect(()=>{
+    if (!authData?.accessToken) {
+      setErrorMessage('Votre session est expirée. Veuillez vous reconnecter.');
+      setIsLoading(false);
+      return;
+    }
+
+        axios.get('http://192.168.1.48:3000/api/commandes', {
+      headers: { accessToken: authData.accessToken },
+    })
+      .then((response) => {
+        if (!Array.isArray(response.data)) {
+          throw new Error('La réponse des commandes doit être une liste.');
+        }
+        
+        setTodayDelivery(response.data.filter(
+          commande => commande.Statut ==='assignee' || commande.Statut === 'en_retrait' || commande.Statut === 'recuperee'
+        ));
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        console.error('Erreur lors du chargement des commandes :', error);
+        setErrorMessage('Impossible de charger vos commandes.');
+      })
+      .finally(() => setIsLoading(false));
+  },[authData?.accessToken])
 
   const handleTabPress = (tab) => {
     setActiveTab(tab);
@@ -68,17 +78,17 @@ export default function HomeScreen({ navigation }) {
 
   const getStatusStyle = (type) => {
     switch (type) {
-      case 'pending':
+      case 'assignee':
         return {
           badge: { backgroundColor: '#DCFCE7' },
           text: { color: '#15803D' },
         };
-      case 'in_progress':
+      case 'en_retrait':
         return {
           badge: { backgroundColor: '#DBEAFE' },
           text: { color: '#1D4ED8' },
         };
-      case 'delivered':
+      case 'recuperee':
       default:
         return {
           badge: { backgroundColor: '#E5E7EB' },
@@ -119,7 +129,7 @@ export default function HomeScreen({ navigation }) {
 
         {/* Greeting Section */}
         <View style={styles.greetingSection}>
-          <Text style={styles.greetingTitle}>Bonjour 👋</Text>
+          <Text style={styles.greetingTitle}>Bonjour</Text>
           <Text style={styles.greetingSubtitle}>
             Prêt pour une nouvelle livraison ?
           </Text>
@@ -129,7 +139,7 @@ export default function HomeScreen({ navigation }) {
         <TouchableOpacity
           style={styles.newOrderButton}
           activeOpacity={0.85}
-          onPress={() => navigation?.navigate('CreateOrder')}
+          onPress={() => navigation?.navigate('CreateOrderScreen')}
         >
           <Plus color="#FFFFFF" size={22} strokeWidth={2.5} />
           <Text style={styles.newOrderButtonText}>Nouvelle commande</Text>
@@ -140,14 +150,14 @@ export default function HomeScreen({ navigation }) {
           <Text style={styles.sectionTitle}>Livraisons du jour</Text>
           <View style={styles.countBadge}>
             <Text style={styles.countBadgeText}>
-              {TODAY_DELIVERIES.length} livraisons
+              {todayDelivery.length} livraisons
             </Text>
           </View>
         </View>
 
         {/* Deliveries List */}
         <View style={styles.listContainer}>
-          {TODAY_DELIVERIES.map((item) => {
+          {todayDelivery.map((item) => {
             const statusStyle = getStatusStyle(item.type);
 
             return (
@@ -155,7 +165,9 @@ export default function HomeScreen({ navigation }) {
                 key={item.id}
                 style={styles.deliveryCard}
                 activeOpacity={0.8}
-                onPress={() => console.log('Détails commande :', item.id)}
+                onPress={() => {console.log('Détails commande :', item.id);
+                  navigation?.navigate('DeliveryInformationScreen', { id: item.id });
+                }}
               >
                 {/* Left Circular Icon */}
                 <View style={styles.cardIconCircle}>
@@ -165,28 +177,18 @@ export default function HomeScreen({ navigation }) {
                 {/* Middle Info */}
                 <View style={styles.cardContent}>
                   <View style={styles.cardTopRow}>
-                    <Text style={styles.orderId}>{item.id}</Text>
+                    <Text style={styles.orderId}>Commande #{item.id}</Text>
                     <View style={[styles.statusPill, statusStyle.badge]}>
                       <Text style={[styles.statusText, statusStyle.text]}>
-                        {item.status}
+                        {item.Statut}
                       </Text>
                     </View>
                   </View>
 
                   <View style={styles.metaRow}>
-                    <Clock color="#6B7280" size={14} />
-                    <Text style={styles.metaText}>{item.time}</Text>
-                    <ChevronRight
-                      color="#9CA3AF"
-                      size={18}
-                      style={styles.chevron}
-                    />
-                  </View>
-
-                  <View style={styles.metaRow}>
                     <MapPin color="#6B7280" size={14} />
                     <Text style={styles.metaText} numberOfLines={1}>
-                      {item.address}
+                      {item.adresse_retrait}
                     </Text>
                   </View>
                 </View>

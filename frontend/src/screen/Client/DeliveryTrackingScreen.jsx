@@ -57,7 +57,8 @@ export default function DeliveryTrackingScreen({ navigation, route }) {
             style={styles.segmentBtn}
             activeOpacity={0.85}
             onPress={() =>
-              navigation?.replace('DeliveryInformation', {
+              navigation?.replace('DeliveryInformationScreen', {
+                id: route?.params?.id,
                 title: deliveryTitle,
                 status: statusLabel,
               })

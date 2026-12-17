@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -23,20 +23,14 @@ import {
   ShieldAlert,
 } from 'lucide-react-native';
 import axios from 'axios';
-import { getAuthData } from '../../services/storageService';
+import { useAuth } from '../../Context/authContext';
 
 export default function ProfileScreen({ navigation }) {
   // Informations utilisateur
   const [profileData, setProfileData] = useState({});
 
-  useEffect(() =>{
-    getAuthData().then((data)=>{
-      axios.get('http://126.168.1.41:3000/authRoute/me',data).then((response)=>{
-        setProfileData(response.data)
-      })
-    })
-    
-  })
+  const  {authData, logout} = useAuth()
+
 
   // États pour le changement de mot de passe
   const [oldPassword, setOldPassword] = useState('');
@@ -44,8 +38,30 @@ export default function ProfileScreen({ navigation }) {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   // États pour la mise à jour des infos
-  const [editPhone, setEditPhone] = useState(profileData.phone);
-  const [editEmail, setEditEmail] = useState(profileData.email);
+  const [editPhone, setEditPhone] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+
+  // Récupération du profil : une seule fois au montage (et si le token change)
+  useEffect(() => {
+    if (!authData?.accessToken) return;
+
+    axios
+      .get('http://192.168.1.48:3000/api/auth/me', {
+        headers: {
+          accessToken: authData.accessToken,
+        },
+      })
+      .then((response) => {
+        setProfileData(response.data);
+        setEditPhone(response.data.telephone ?? '');
+        setEditEmail(response.data.email ?? '');
+        console.log('Profile retrieved:', response.data);
+      })
+      .catch((e) => {
+        console.log('Status:', e.response?.status);
+        console.log('Backend message:', e.response?.data);
+      });
+  }, [authData?.accessToken]);
 
   const handleUpdatePassword = () => {
     console.log('Mise à jour mot de passe :', { oldPassword, newPassword, confirmPassword });
@@ -58,7 +74,7 @@ export default function ProfileScreen({ navigation }) {
 
   const handleUpdateInfo = () => {
     console.log('Mise à jour informations :', { editPhone, editEmail });
-    setProfileData((prev) => ({ ...prev, phone: editPhone, email: editEmail }));
+    setProfileData((prev) => ({ ...prev, telephone: editPhone, email: editEmail }));
     alert('Informations personnelles mises à jour !');
   };
 
@@ -67,8 +83,9 @@ export default function ProfileScreen({ navigation }) {
     // Logique avec expo-image-picker ou react-native-image-picker
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     console.log('Déconnexion');
+    await logout();
     navigation?.replace('Login');
   };
 
