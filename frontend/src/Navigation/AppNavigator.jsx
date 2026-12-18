@@ -28,10 +28,10 @@ export default function App() {
         return <AdminNavigation />;
       case 'client':
         console.log("authData is client"+ authData.accessToken);
-        return <ClientNavition />;
+        return <ClientNavigation />;
       case 'livreur':
         console.log("authData is livreur"+ authData.user.accessToken);
-        return <livreurNavigation />;
+        return <LivreurNavigation />;
       default:
         return <AuthNavigation />;
     }
