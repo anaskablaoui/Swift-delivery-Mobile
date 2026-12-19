@@ -25,7 +25,6 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
 
 import api from '../../services/adminService';
 
@@ -484,11 +483,6 @@ export default function NewOrder({ navigation }) {
         </ScrollView>
 
       </KeyboardAvoidingView>
-
-      <AdminMenu
-        navigation={navigation}
-        activeScreen="Orders"
-      />
 
     </SafeAreaView>
 

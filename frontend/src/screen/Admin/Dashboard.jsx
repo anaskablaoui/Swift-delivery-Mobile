@@ -21,7 +21,6 @@ import {
 import { LineChart } from 'react-native-chart-kit';
 
 import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
 import StatCard from '../Components/StatCard';
 import Loading from '../Components/Loading';
 
@@ -231,11 +230,6 @@ export default function Dashboard({ navigation }) {
         </ScrollView>
 
       )}
-
-      <AdminMenu
-        navigation={navigation}
-        activeScreen="Dashboard"
-      />
 
     </SafeAreaView>
 

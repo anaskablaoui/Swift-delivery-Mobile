@@ -27,7 +27,6 @@ import {
 import MapView, { Marker } from 'react-native-maps';
 
 import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
 
 import api from '../../services/adminService';
 
@@ -790,11 +789,6 @@ export default function OrderDetails({
           updateField('livraison_longitude', longitude);
 
         }}
-      />
-
-      <AdminMenu
-        navigation={navigation}
-        activeScreen="Orders"
       />
 
     </SafeAreaView>

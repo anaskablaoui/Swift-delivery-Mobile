@@ -28,7 +28,6 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
 
 import api from '../../services/adminService';
 
@@ -609,13 +608,6 @@ export default function LivreurDetails({
         </KeyboardAvoidingView>
 
       )}
-
-      {/* Menu inférieur */}
-
-      <AdminMenu
-        navigation={navigation}
-        activeScreen="Livreurs"
-      />
 
     </SafeAreaView>
 

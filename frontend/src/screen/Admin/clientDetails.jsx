@@ -22,7 +22,6 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
 
 import api from '../../services/adminService';
 
@@ -295,13 +294,6 @@ export default function ClientDetails({
         </ScrollView>
 
       )}
-
-      {/* Menu inférieur */}
-
-      <AdminMenu
-        navigation={navigation}
-        activeScreen="Clients"
-      />
 
     </SafeAreaView>
 

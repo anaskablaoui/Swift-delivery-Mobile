@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 import {
   View,
@@ -19,14 +19,9 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
 import StatCard from '../Components/StatCard';
 
 export default function TestAdmin() {
-
-  const [activeScreen, setActiveScreen] =
-    useState('Dashboard');
-
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.container}>
@@ -60,14 +55,6 @@ export default function TestAdmin() {
           />
 
         </ScrollView>
-
-        <AdminMenu
-          activeScreen={activeScreen}
-          navigation={{
-            navigate: (screen) =>
-              setActiveScreen(screen),
-          }}
-        />
 
       </SafeAreaView>
     </SafeAreaProvider>
