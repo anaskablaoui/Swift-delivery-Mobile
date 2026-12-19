@@ -34,7 +34,10 @@ import {
 
 import AdminHeader from '../Components/AdminHeader';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -59,6 +62,9 @@ const STATUS_COLORS = {
 
 export default function Orders({ navigation }) {
 
+  const { authData } = useAuth();
+  const token = authData?.accessToken;
+
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [listOfOrders, setListOfOrders] = useState([]);
@@ -66,32 +72,66 @@ export default function Orders({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Récupérer les commandes
+  // API : Récupérer les commandes
 
   const fetchOrders = useCallback(async (signal) => {
+
     try {
 
       setLoading(true);
       setError('');
 
-      const response = await api.get('/commandes', {
-        params: {
-          client: search,
-          status: status,
-        },
-        signal,
-      });
+      if (!token) {
+        setError('Session absente. Reconnectez-vous.');
+        return;
+      }
+
+      const response = await axios.get(
+        `${BASE_URL}/commandes`,
+        {
+          headers: {
+            accessToken: token,
+          },
+          params: {
+            client: search,
+            status: status,
+          },
+          timeout: 15000,
+          signal,
+        }
+      );
 
       if (signal?.aborted) return;
 
+      if (!Array.isArray(response.data)) {
+        throw new Error('Format de réponse inattendu');
+      }
+
       setListOfOrders(response.data);
       setCurrentPage(1);
+
+      console.log(
+        'Commandes récupérées :',
+        response.data.length
+      );
 
     } catch (err) {
 
       if (signal?.aborted) return;
 
-      setError('Impossible de charger les commandes.');
+      console.log('Erreur commandes :', err.message);
+      console.log('Status :', err.response?.status);
+      console.log('Backend :', err.response?.data);
+
+      if (err.response?.status === 401) {
+        setError(
+          'Session refusée ou expirée. Reconnectez-vous.'
+        );
+      } else {
+        setError(
+          'Impossible de charger les commandes.'
+        );
+      }
 
     } finally {
 
@@ -100,9 +140,10 @@ export default function Orders({ navigation }) {
       }
 
     }
-  }, [search, status]);
 
-  // Recherche avec un délai de 500 ms
+  }, [search, status, token]);
+
+  // Chargement automatique des commandes
 
   useEffect(() => {
 
@@ -122,15 +163,17 @@ export default function Orders({ navigation }) {
   // Actualisation au retour sur la page
 
   useEffect(() => {
+
     const unsubscribe = navigation?.addListener(
       'focus',
       () => fetchOrders()
     );
 
     return unsubscribe;
+
   }, [navigation, fetchOrders]);
 
-  // Supprimer une commande
+  // API : Supprimer une commande
 
   const deleting = (id) => {
 
@@ -147,9 +190,26 @@ export default function Orders({ navigation }) {
           style: 'destructive',
 
           onPress: async () => {
+
             try {
 
-              await api.delete(`/commandes/${id}`);
+              if (!token) {
+                Alert.alert(
+                  'Erreur',
+                  'Reconnectez-vous.'
+                );
+                return;
+              }
+
+              await axios.delete(
+                `${BASE_URL}/commandes/${id}`,
+                {
+                  headers: {
+                    accessToken: token,
+                  },
+                  timeout: 15000,
+                }
+              );
 
               await fetchOrders();
 
@@ -159,6 +219,11 @@ export default function Orders({ navigation }) {
               );
 
             } catch (err) {
+
+              console.log(
+                'Erreur suppression :',
+                err.response?.data || err.message
+              );
 
               Alert.alert(
                 'Erreur',
@@ -195,6 +260,7 @@ export default function Orders({ navigation }) {
   // Formatage de la date
 
   const formatDate = (value) => {
+
     if (!value) return 'Non renseignée';
 
     const date = new Date(value);
@@ -249,11 +315,14 @@ export default function Orders({ navigation }) {
 
         <View style={styles.separator} />
 
+        {/* Informations du client */}
+
         <View style={styles.infoRow}>
 
           <User size={18} color="#6B7280" />
 
           <View style={styles.infoContent}>
+
             <Text style={styles.infoLabel}>
               Client
             </Text>
@@ -263,15 +332,19 @@ export default function Orders({ navigation }) {
                 ? `${order.client.nom} ${order.client.prenom}`
                 : 'Non renseigné'}
             </Text>
+
           </View>
 
         </View>
+
+        {/* Informations du livreur */}
 
         <View style={styles.infoRow}>
 
           <Truck size={18} color="#6B7280" />
 
           <View style={styles.infoContent}>
+
             <Text style={styles.infoLabel}>
               Livreur
             </Text>
@@ -281,15 +354,19 @@ export default function Orders({ navigation }) {
                 ? `${order.livreur.User.nom} ${order.livreur.User.prenom}`
                 : 'Non assigné'}
             </Text>
+
           </View>
 
         </View>
+
+        {/* Type de commande */}
 
         <View style={styles.infoRow}>
 
           <Package size={18} color="#6B7280" />
 
           <View style={styles.infoContent}>
+
             <Text style={styles.infoLabel}>
               Type de commande
             </Text>
@@ -297,15 +374,19 @@ export default function Orders({ navigation }) {
             <Text style={styles.infoValue}>
               {order.type_commande}
             </Text>
+
           </View>
 
         </View>
+
+        {/* Date */}
 
         <View style={styles.infoRow}>
 
           <Calendar size={18} color="#6B7280" />
 
           <View style={styles.infoContent}>
+
             <Text style={styles.infoLabel}>
               Date
             </Text>
@@ -313,6 +394,7 @@ export default function Orders({ navigation }) {
             <Text style={styles.infoValue}>
               {formatDate(order.created_at)}
             </Text>
+
           </View>
 
         </View>
@@ -322,6 +404,7 @@ export default function Orders({ navigation }) {
         <View style={styles.cardFooter}>
 
           <View>
+
             <Text style={styles.infoLabel}>
               Prix de livraison
             </Text>
@@ -329,6 +412,7 @@ export default function Orders({ navigation }) {
             <Text style={styles.price}>
               {order.prixLivraison} DHS
             </Text>
+
           </View>
 
           <View style={styles.actions}>
@@ -402,6 +486,7 @@ export default function Orders({ navigation }) {
         <View style={styles.sectionHeader}>
 
           <View style={{ flex: 1 }}>
+
             <Text style={styles.title}>
               Gestion des commandes
             </Text>
@@ -409,6 +494,7 @@ export default function Orders({ navigation }) {
             <Text style={styles.subtitle}>
               {listOfOrders.length} commande(s)
             </Text>
+
           </View>
 
           <TouchableOpacity
@@ -417,11 +503,13 @@ export default function Orders({ navigation }) {
               navigation.navigate('NewOrder')
             }
           >
+
             <Plus size={19} color="#FFFFFF" />
 
             <Text style={styles.addButtonText}>
               Ajouter
             </Text>
+
           </TouchableOpacity>
 
         </View>
@@ -486,6 +574,7 @@ export default function Orders({ navigation }) {
         {loading ? (
 
           <View style={styles.center}>
+
             <ActivityIndicator
               size="large"
               color="#198754"
@@ -494,6 +583,7 @@ export default function Orders({ navigation }) {
             <Text style={styles.emptyText}>
               Chargement des commandes...
             </Text>
+
           </View>
 
         ) : error ? (
@@ -508,9 +598,11 @@ export default function Orders({ navigation }) {
               style={styles.addButton}
               onPress={() => fetchOrders()}
             >
+
               <Text style={styles.addButtonText}>
                 Réessayer
               </Text>
+
             </TouchableOpacity>
 
           </View>
@@ -527,6 +619,7 @@ export default function Orders({ navigation }) {
               flexGrow: 1,
             }}
             ListEmptyComponent={
+
               <View style={styles.center}>
 
                 <Package
@@ -539,6 +632,7 @@ export default function Orders({ navigation }) {
                 </Text>
 
               </View>
+
             }
           />
 
@@ -561,10 +655,12 @@ export default function Orders({ navigation }) {
                 setCurrentPage(page => page - 1)
               }
             >
+
               <ChevronLeft
                 size={23}
                 color="#198754"
               />
+
             </TouchableOpacity>
 
             <Text style={styles.pageText}>
@@ -582,10 +678,12 @@ export default function Orders({ navigation }) {
                 setCurrentPage(page => page + 1)
               }
             >
+
               <ChevronRight
                 size={23}
                 color="#198754"
               />
+
             </TouchableOpacity>
 
           </View>
@@ -598,6 +696,8 @@ export default function Orders({ navigation }) {
 
   );
 }
+
+// Styles
 
 const styles = StyleSheet.create({
 

@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 
 import {
@@ -28,7 +29,10 @@ import MapView, { Marker } from 'react-native-maps';
 
 import AdminHeader from '../Components/AdminHeader';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 const TYPES = [
   { value: 'restaurant', label: 'Restaurant' },
@@ -106,28 +110,29 @@ function LocationModal({
   const [coordinate, setCoordinate] = useState(null);
   const [address, setAddress] = useState('');
 
+  const latitude = Number(initialLatitude);
+  const longitude = Number(initialLongitude);
+
+  const valid =
+    initialLatitude != null &&
+    initialLongitude != null &&
+    initialLatitude !== '' &&
+    initialLongitude !== '' &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    Math.abs(latitude) <= 90 &&
+    Math.abs(longitude) <= 180;
+
   useEffect(() => {
 
     if (visible) {
-
-      const latitude = Number(initialLatitude);
-      const longitude = Number(initialLongitude);
-
-      const valid =
-        initialLatitude != null &&
-        initialLongitude != null &&
-        initialLatitude !== '' &&
-        initialLongitude !== '' &&
-        Number.isFinite(latitude) &&
-        Number.isFinite(longitude) &&
-        Math.abs(latitude) <= 90 &&
-        Math.abs(longitude) <= 180;
 
       setCoordinate(
         valid ? { latitude, longitude } : null
       );
 
       setAddress(initialAddress || '');
+
     }
 
   }, [
@@ -140,18 +145,22 @@ function LocationModal({
   const confirmLocation = () => {
 
     if (!coordinate) {
+
       Alert.alert(
         'Attention',
         'Sélectionnez un point sur la carte.'
       );
+
       return;
     }
 
     if (!address.trim()) {
+
       Alert.alert(
         'Attention',
         'Veuillez saisir une adresse.'
       );
+
       return;
     }
 
@@ -191,11 +200,12 @@ function LocationModal({
         </Text>
 
         {visible && (
+
           <MapView
             style={styles.map}
             initialRegion={{
-              latitude: coordinate?.latitude ?? 33.5731,
-              longitude: coordinate?.longitude ?? -7.5898,
+              latitude: valid ? latitude : 33.5731,
+              longitude: valid ? longitude : -7.5898,
               latitudeDelta: 0.05,
               longitudeDelta: 0.05,
             }}
@@ -207,6 +217,7 @@ function LocationModal({
           >
 
             {coordinate && (
+
               <Marker
                 coordinate={coordinate}
                 draggable
@@ -217,9 +228,11 @@ function LocationModal({
                   );
                 }}
               />
+
             )}
 
           </MapView>
+
         )}
 
         <View style={styles.mapFooter}>
@@ -233,11 +246,13 @@ function LocationModal({
           />
 
           {coordinate && (
+
             <Text style={styles.coordinates}>
               Latitude : {coordinate.latitude.toFixed(6)}
               {'\n'}
               Longitude : {coordinate.longitude.toFixed(6)}
             </Text>
+
           )}
 
           <TouchableOpacity
@@ -269,6 +284,9 @@ export default function OrderDetails({
   navigation,
 }) {
 
+  const { authData } = useAuth();
+  const token = authData?.accessToken;
+
   const id = route?.params?.id;
 
   const [order, setOrder] = useState({});
@@ -283,7 +301,7 @@ export default function OrderDetails({
   const [showMapLivraison, setShowMapLivraison] =
     useState(false);
 
-  // Récupération de la commande
+  // API : Récupérer les détails de la commande
 
   const fetchOrder = async () => {
 
@@ -293,21 +311,70 @@ export default function OrderDetails({
       setError('');
 
       if (id == null) {
-        setError('Identifiant de commande manquant.');
+
+        setError(
+          'Identifiant de commande manquant.'
+        );
+
         return;
       }
 
-      const response = await api.get(
-        `/commandes/${id}`
+      if (!token) {
+
+        setError(
+          'Session absente. Reconnectez-vous.'
+        );
+
+        return;
+      }
+
+      const response = await axios.get(
+        `${BASE_URL}/commandes/${id}`,
+        {
+          headers: {
+            accessToken: token,
+          },
+          timeout: 15000,
+        }
       );
 
       setOrder(response.data);
 
+      console.log(
+        'Commande récupérée :',
+        id
+      );
+
     } catch (err) {
 
-      setError(
-        'Impossible de récupérer la commande.'
+      console.log(
+        'Erreur détails commande :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      console.log(
+        'Backend :',
+        err.response?.data
+      );
+
+      if (err.response?.status === 401) {
+
+        setError(
+          'Session refusée ou expirée. Reconnectez-vous.'
+        );
+
+      } else {
+
+        setError(
+          'Impossible de récupérer la commande.'
+        );
+
+      }
 
     } finally {
 
@@ -317,8 +384,10 @@ export default function OrderDetails({
   };
 
   useEffect(() => {
+
     fetchOrder();
-  }, [id]);
+
+  }, [id, token]);
 
   // Modification d'un champ
 
@@ -345,7 +414,9 @@ export default function OrderDetails({
     Object.keys(REQUIRED_FIELDS).forEach(field => {
 
       if (!String(order[field] ?? '').trim()) {
+
         newErrors[field] = 'Champ obligatoire';
+
       }
 
     });
@@ -355,8 +426,10 @@ export default function OrderDetails({
     );
 
     if (!Number.isFinite(distance) || distance <= 0) {
+
       newErrors.distanceKM =
         'La distance doit être positive.';
+
     }
 
     setErrors(newErrors);
@@ -364,11 +437,31 @@ export default function OrderDetails({
     return Object.keys(newErrors).length === 0;
   };
 
-  // Enregistrement des modifications
+  // API : Modifier la commande
 
   const onSubmit = async () => {
 
     if (saving) return;
+
+    if (!token) {
+
+      Alert.alert(
+        'Session indisponible',
+        'Veuillez vous reconnecter.'
+      );
+
+      return;
+    }
+
+    if (id == null) {
+
+      Alert.alert(
+        'Erreur',
+        'Identifiant de commande manquant.'
+      );
+
+      return;
+    }
 
     if (!validateForm()) {
 
@@ -391,9 +484,20 @@ export default function OrderDetails({
         ),
       };
 
-      await api.patch(
-        `/commandes/${id}/assigner`,
-        data
+      const response = await axios.patch(
+        `${BASE_URL}/commandes/${id}/assigner`,
+        data,
+        {
+          headers: {
+            accessToken: token,
+          },
+          timeout: 15000,
+        }
+      );
+
+      console.log(
+        'Commande modifiée :',
+        response.status
       );
 
       Alert.alert(
@@ -409,11 +513,38 @@ export default function OrderDetails({
 
     } catch (err) {
 
-      Alert.alert(
-        'Erreur',
-        err.response?.data?.message ||
-        'Impossible de modifier la commande.'
+      console.log(
+        'Erreur modification commande :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      console.log(
+        'Backend :',
+        err.response?.data
+      );
+
+      if (err.response?.status === 401) {
+
+        Alert.alert(
+          'Session refusée ou expirée',
+          'Veuillez vous reconnecter.'
+        );
+
+      } else {
+
+        Alert.alert(
+          'Erreur',
+          err.response?.data?.message ||
+          err.response?.data?.error ||
+          'Impossible de modifier la commande.'
+        );
+
+      }
 
     } finally {
 
@@ -468,9 +599,11 @@ export default function OrderDetails({
             style={styles.validateButton}
             onPress={fetchOrder}
           >
+
             <Text style={styles.validateText}>
               Réessayer
             </Text>
+
           </TouchableOpacity>
 
         </View>
@@ -518,7 +651,7 @@ export default function OrderDetails({
                   style={[
                     styles.typeButton,
                     order.type_commande === type.value &&
-                      styles.activeType,
+                    styles.activeType,
                   ]}
                   onPress={() =>
                     updateField(
@@ -532,7 +665,7 @@ export default function OrderDetails({
                     style={[
                       styles.typeText,
                       order.type_commande === type.value &&
-                        styles.activeTypeText,
+                      styles.activeTypeText,
                     ]}
                   >
                     {type.label}
@@ -545,9 +678,11 @@ export default function OrderDetails({
             </View>
 
             {errors.type_commande ? (
+
               <Text style={styles.errorMessage}>
                 {errors.type_commande}
               </Text>
+
             ) : null}
 
           </View>
@@ -795,6 +930,8 @@ export default function OrderDetails({
 
   );
 }
+
+// Styles
 
 const styles = StyleSheet.create({
 

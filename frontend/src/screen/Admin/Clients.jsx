@@ -1,3 +1,4 @@
+
 import React, {
   useEffect,
   useState,
@@ -30,7 +31,11 @@ import {
 
 import AdminHeader from '../Components/AdminHeader';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -71,13 +76,17 @@ function ClientAvatar({ photo }) {
 
 export default function Clients({ navigation }) {
 
+  const { authData } = useAuth();
+
+  const token = authData?.accessToken;
+
   const [listOfClients, setListOfClients] = useState([]);
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Récupérer les clients depuis le backend
+  // API : Récupérer les clients
 
   const fetchClients = useCallback(async (signal) => {
 
@@ -86,38 +95,97 @@ export default function Clients({ navigation }) {
       setLoading(true);
       setError('');
 
-      const response = await api.get('/clients', {
+      if (!token) {
 
-        params: {
-          search: search,
-        },
+        setError(
+          'Session absente. Reconnectez-vous.'
+        );
 
-        signal,
+        return;
+      }
 
-      });
+      const response = await axios.get(
+        `${BASE_URL}/clients`,
+        {
+
+          headers: {
+            accessToken: token,
+          },
+
+          params: {
+            search: search,
+          },
+
+          timeout: 15000,
+
+          signal,
+
+        }
+      );
 
       if (signal?.aborted) return;
 
+      if (!Array.isArray(response.data)) {
+
+        throw new Error(
+          'Format de réponse inattendu.'
+        );
+
+      }
+
       setListOfClients(response.data);
+
       setCurrentPage(1);
+
+      console.log(
+        'Clients récupérés :',
+        response.data.length
+      );
 
     } catch (err) {
 
       if (signal?.aborted) return;
 
-      setError(
-        'Impossible de récupérer les clients.'
+      console.log(
+        'Erreur Clients :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      console.log(
+        'Backend :',
+        err.response?.data
+      );
+
+      if (err.response?.status === 401) {
+
+        setError(
+          'Session refusée ou expirée. Reconnectez-vous.'
+        );
+
+      } else {
+
+        setError(
+          'Impossible de récupérer les clients.'
+        );
+
+      }
 
     } finally {
 
       if (!signal?.aborted) {
+
         setLoading(false);
+
       }
 
     }
 
-  }, [search]);
+  }, [search, token]);
 
   // Recherche avec un délai de 500 ms
 
@@ -132,8 +200,11 @@ export default function Clients({ navigation }) {
     }, 500);
 
     return () => {
+
       clearTimeout(timer);
+
       controller.abort();
+
     };
 
   }, [fetchClients]);
@@ -185,7 +256,9 @@ export default function Clients({ navigation }) {
         <View style={styles.infoRow}>
 
           <View style={styles.infoIcon}>
+
             <Mail size={19} color="#198754" />
+
           </View>
 
           <View style={styles.infoContent}>
@@ -207,7 +280,9 @@ export default function Clients({ navigation }) {
         <View style={styles.infoRow}>
 
           <View style={styles.infoIcon}>
+
             <Phone size={19} color="#198754" />
+
           </View>
 
           <View style={styles.infoContent}>
@@ -372,15 +447,22 @@ export default function Clients({ navigation }) {
           /* Liste des clients */
 
           <FlatList
+
             data={paginatedClients}
+
             renderItem={renderClient}
+
             keyExtractor={item => String(item.id)}
+
             showsVerticalScrollIndicator={false}
+
             keyboardShouldPersistTaps="handled"
+
             contentContainerStyle={{
               paddingBottom: 15,
               flexGrow: 1,
             }}
+
             ListEmptyComponent={
 
               <View style={styles.center}>
@@ -397,6 +479,7 @@ export default function Clients({ navigation }) {
               </View>
 
             }
+
           />
 
         )}
@@ -408,15 +491,19 @@ export default function Clients({ navigation }) {
           <View style={styles.pagination}>
 
             <TouchableOpacity
+
               style={[
                 styles.pageButton,
                 currentPage === 1 &&
-                  styles.disabledButton,
+                styles.disabledButton,
               ]}
+
               disabled={currentPage === 1}
+
               onPress={() =>
                 setCurrentPage(page => page - 1)
               }
+
             >
 
               <ChevronLeft
@@ -431,15 +518,19 @@ export default function Clients({ navigation }) {
             </Text>
 
             <TouchableOpacity
+
               style={[
                 styles.pageButton,
                 currentPage === totalPages &&
-                  styles.disabledButton,
+                styles.disabledButton,
               ]}
+
               disabled={currentPage === totalPages}
+
               onPress={() =>
                 setCurrentPage(page => page + 1)
               }
+
             >
 
               <ChevronRight

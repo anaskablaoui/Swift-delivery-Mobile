@@ -1,3 +1,4 @@
+
 import React, {
   useEffect,
   useState,
@@ -17,6 +18,7 @@ import {
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
+
 import { useIsFocused } from '@react-navigation/native';
 
 import {
@@ -36,7 +38,11 @@ import {
 
 import AdminHeader from '../Components/AdminHeader';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -86,59 +92,132 @@ function InfoRow({ icon: Icon, label, value }) {
 
 export default function Livreurs({ navigation }) {
 
+  const { authData } = useAuth();
+
+  const token = authData?.accessToken;
+
   const [searchTerm, setSearchTerm] = useState('');
+
   const [statusFilter, setStatusFilter] = useState('');
+
   const [listOfLivreurs, setListOfLivreurs] = useState([]);
+
   const [currentPage, setCurrentPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
+
   const [error, setError] = useState('');
+
   const [deletingId, setDeletingId] = useState(null);
 
   const isFocused = useIsFocused();
 
-  // Récupérer les livreurs
+  // API : Récupérer les livreurs
 
   const fetchLivreurs = useCallback(async (signal) => {
 
     try {
 
       setLoading(true);
+
       setError('');
 
-      const response = await api.get('/livreurs', {
+      if (!token) {
 
-        params: {
-          search: searchTerm,
-          status: statusFilter,
-        },
+        setError(
+          'Session absente. Reconnectez-vous.'
+        );
 
-        signal,
+        return;
 
-      });
+      }
+
+      const response = await axios.get(
+
+        `${BASE_URL}/livreurs`,
+
+        {
+
+          headers: {
+            accessToken: token,
+          },
+
+          params: {
+            search: searchTerm,
+            status: statusFilter,
+          },
+
+          timeout: 15000,
+
+          signal,
+
+        }
+
+      );
 
       if (signal?.aborted) return;
 
+      if (!Array.isArray(response.data)) {
+
+        throw new Error(
+          'Format de réponse inattendu.'
+        );
+
+      }
+
       setListOfLivreurs(response.data);
+
       setCurrentPage(1);
+
+      console.log(
+        'Livreurs récupérés :',
+        response.data.length
+      );
 
     } catch (err) {
 
       if (signal?.aborted) return;
 
-      setError(
-        'Impossible de récupérer les livreurs.'
+      console.log(
+        'Erreur Livreurs :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      console.log(
+        'Backend :',
+        err.response?.data
+      );
+
+      if (err.response?.status === 401) {
+
+        setError(
+          'Session refusée ou expirée. Reconnectez-vous.'
+        );
+
+      } else {
+
+        setError(
+          'Impossible de récupérer les livreurs.'
+        );
+
+      }
 
     } finally {
 
       if (!signal?.aborted) {
+
         setLoading(false);
+
       }
 
     }
 
-  }, [searchTerm, statusFilter]);
+  }, [searchTerm, statusFilter, token]);
 
   // Recherche et actualisation de la liste
 
@@ -155,17 +234,31 @@ export default function Livreurs({ navigation }) {
     }, 500);
 
     return () => {
+
       clearTimeout(timer);
+
       controller.abort();
+
     };
 
   }, [fetchLivreurs, isFocused]);
 
-  // Supprimer un livreur
+  // API : Supprimer un livreur
 
   const deleting = (id) => {
 
     if (deletingId !== null) return;
+
+    if (!token) {
+
+      Alert.alert(
+        'Session absente',
+        'Veuillez vous reconnecter.'
+      );
+
+      return;
+
+    }
 
     Alert.alert(
 
@@ -189,7 +282,21 @@ export default function Livreurs({ navigation }) {
 
               setDeletingId(id);
 
-              await api.delete(`/livreurs/${id}`);
+              await axios.delete(
+
+                `${BASE_URL}/livreurs/${id}`,
+
+                {
+
+                  headers: {
+                    accessToken: token,
+                  },
+
+                  timeout: 15000,
+
+                }
+
+              );
 
               await fetchLivreurs();
 
@@ -200,11 +307,38 @@ export default function Livreurs({ navigation }) {
 
             } catch (err) {
 
-              Alert.alert(
-                'Erreur',
-                err.response?.data?.message ||
-                'Impossible de supprimer le livreur.'
+              console.log(
+                'Erreur suppression livreur :',
+                err.message
               );
+
+              console.log(
+                'Status :',
+                err.response?.status
+              );
+
+              console.log(
+                'Backend :',
+                err.response?.data
+              );
+
+              if (err.response?.status === 401) {
+
+                Alert.alert(
+                  'Session expirée',
+                  'Veuillez vous reconnecter.'
+                );
+
+              } else {
+
+                Alert.alert(
+                  'Erreur',
+                  err.response?.data?.message ||
+                  err.response?.data?.error ||
+                  'Impossible de supprimer le livreur.'
+                );
+
+              }
 
             } finally {
 
@@ -346,12 +480,15 @@ export default function Livreurs({ navigation }) {
           {/* Voir les détails */}
 
           <TouchableOpacity
+
             style={styles.viewButton}
+
             onPress={() =>
               navigation.navigate('LivreurDetails', {
                 id: livreur.id,
               })
             }
+
           >
 
             <Eye size={19} color="#198754" />
@@ -365,13 +502,17 @@ export default function Livreurs({ navigation }) {
           {/* Modifier */}
 
           <TouchableOpacity
+
             style={styles.editButton}
+
             accessibilityLabel="Modifier le livreur"
+
             onPress={() =>
               navigation.navigate('LivreurDetails', {
                 id: livreur.id,
               })
             }
+
           >
 
             <Pencil size={20} color="#D97706" />
@@ -381,14 +522,19 @@ export default function Livreurs({ navigation }) {
           {/* Supprimer */}
 
           <TouchableOpacity
+
             style={[
               styles.deleteButton,
               deletingId !== null &&
                 styles.disabledButton,
             ]}
+
             accessibilityLabel="Supprimer le livreur"
+
             disabled={deletingId !== null}
+
             onPress={() => deleting(livreur.id)}
+
           >
 
             {deletingId === livreur.id ? (
@@ -436,10 +582,13 @@ export default function Livreurs({ navigation }) {
           </View>
 
           <TouchableOpacity
+
             style={styles.addButton}
+
             onPress={() =>
               navigation.navigate('NewLivreur')
             }
+
           >
 
             <Plus size={20} color="#FFFFFF" />
@@ -481,15 +630,19 @@ export default function Livreurs({ navigation }) {
             {STATUSES.map(item => (
 
               <TouchableOpacity
+
                 key={item.value}
+
                 style={[
                   styles.filterButton,
                   statusFilter === item.value &&
                     styles.activeFilter,
                 ]}
+
                 onPress={() =>
                   setStatusFilter(item.value)
                 }
+
               >
 
                 <Text
@@ -553,15 +706,22 @@ export default function Livreurs({ navigation }) {
           /* Liste des livreurs */
 
           <FlatList
+
             data={paginatedLivreurs}
+
             renderItem={renderLivreur}
+
             keyExtractor={item => String(item.id)}
+
             showsVerticalScrollIndicator={false}
+
             keyboardShouldPersistTaps="handled"
+
             contentContainerStyle={{
               paddingBottom: 15,
               flexGrow: 1,
             }}
+
             ListEmptyComponent={
 
               <View style={styles.center}>
@@ -578,6 +738,7 @@ export default function Livreurs({ navigation }) {
               </View>
 
             }
+
           />
 
         )}
@@ -589,15 +750,19 @@ export default function Livreurs({ navigation }) {
           <View style={styles.pagination}>
 
             <TouchableOpacity
+
               style={[
                 styles.pageButton,
                 currentPage === 1 &&
                   styles.disabledButton,
               ]}
+
               disabled={currentPage === 1}
+
               onPress={() =>
                 setCurrentPage(page => page - 1)
               }
+
             >
 
               <ChevronLeft
@@ -612,15 +777,19 @@ export default function Livreurs({ navigation }) {
             </Text>
 
             <TouchableOpacity
+
               style={[
                 styles.pageButton,
                 currentPage === totalPages &&
                   styles.disabledButton,
               ]}
+
               disabled={currentPage === totalPages}
+
               onPress={() =>
                 setCurrentPage(page => page + 1)
               }
+
             >
 
               <ChevronRight
@@ -642,7 +811,7 @@ export default function Livreurs({ navigation }) {
 
 }
 
-// Styles
+// STYLES
 
 const styles = StyleSheet.create({
 

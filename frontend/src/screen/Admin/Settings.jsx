@@ -1,4 +1,9 @@
-import React, { useEffect, useState } from 'react';
+
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+} from 'react';
 
 import {
   View,
@@ -28,7 +33,11 @@ import {
 
 import AdminHeader from '../Components/AdminHeader';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 // Composant pour les champs de tarification
 
@@ -39,6 +48,7 @@ function PriceInput({
   onChangeText,
   icon: Icon,
   error,
+  disabled,
 }) {
 
   return (
@@ -69,6 +79,7 @@ function PriceInput({
           placeholder="0.00"
           placeholderTextColor="#9CA3AF"
           keyboardType="decimal-pad"
+          editable={!disabled}
         />
 
         <View style={styles.currencyContainer}>
@@ -99,6 +110,10 @@ function PriceInput({
 
 export default function Settings({ navigation }) {
 
+  const { authData } = useAuth();
+
+  const token = authData?.accessToken;
+
   const [setting, setSetting] = useState({
     prixbase: '',
     tarifKm: '',
@@ -108,50 +123,143 @@ export default function Settings({ navigation }) {
   const [errors, setErrors] = useState({});
 
   const [loading, setLoading] = useState(true);
+
   const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState('');
 
-  // Récupérer les paramètres du backend
+  // API GET : Récupérer les paramètres
 
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async (signal) => {
 
     try {
 
       setLoading(true);
+
       setError('');
 
-      const response = await api.get('/settings');
+      if (!token) {
+
+        setError(
+          'Session absente. Reconnectez-vous.'
+        );
+
+        return false;
+
+      }
+
+      const response = await axios.get(
+
+        `${BASE_URL}/settings`,
+
+        {
+
+          headers: {
+            accessToken: token,
+          },
+
+          timeout: 15000,
+
+          signal,
+
+        }
+
+      );
+
+      if (signal?.aborted) return false;
 
       const data = response.data;
 
+      if (!data || typeof data !== 'object' ||
+          Array.isArray(data)) {
+
+        throw new Error(
+          'Format de réponse inattendu.'
+        );
+
+      }
+
       setSetting({
+
         ...data,
+
         prixbase: String(data.prixbase ?? ''),
+
         tarifKm: String(data.tarifKm ?? ''),
-        fraisLivreur: String(data.fraisLivreur ?? ''),
+
+        fraisLivreur: String(
+          data.fraisLivreur ?? ''
+        ),
+
       });
 
       setErrors({});
 
+      console.log(
+        'Paramètres récupérés avec succès'
+      );
+
+      return true;
+
     } catch (err) {
 
-      setError(
-        'Impossible de récupérer les paramètres.'
+      if (signal?.aborted) return false;
+
+      console.log(
+        'Erreur Settings :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      if (err.response?.status === 401) {
+
+        setError(
+          'Session refusée ou expirée. Reconnectez-vous.'
+        );
+
+      } else if (err.response?.status === 403) {
+
+        setError(
+          "Vous n'avez pas les droits nécessaires."
+        );
+
+      } else {
+
+        setError(
+          'Impossible de récupérer les paramètres.'
+        );
+
+      }
+
+      return false;
 
     } finally {
 
-      setLoading(false);
+      if (!signal?.aborted) {
+
+        setLoading(false);
+
+      }
 
     }
 
-  };
+  }, [token]);
+
+  // Chargement automatique
 
   useEffect(() => {
 
-    fetchSettings();
+    const controller = new AbortController();
 
-  }, []);
+    fetchSettings(controller.signal);
+
+    return () => controller.abort();
+
+  }, [fetchSettings]);
 
   // Modifier un champ
 
@@ -191,8 +299,13 @@ export default function Settings({ navigation }) {
         'Le tarif de base est obligatoire.';
 
     } else if (
-      !Number.isFinite(toNumber(setting.prixbase)) ||
+
+      !Number.isFinite(
+        toNumber(setting.prixbase)
+      ) ||
+
       toNumber(setting.prixbase) <= 0
+
     ) {
 
       newErrors.prixbase =
@@ -206,8 +319,13 @@ export default function Settings({ navigation }) {
         'Le tarif par kilomètre est obligatoire.';
 
     } else if (
-      !Number.isFinite(toNumber(setting.tarifKm)) ||
+
+      !Number.isFinite(
+        toNumber(setting.tarifKm)
+      ) ||
+
       toNumber(setting.tarifKm) <= 0
+
     ) {
 
       newErrors.tarifKm =
@@ -216,13 +334,19 @@ export default function Settings({ navigation }) {
     }
 
     if (
+
       setting.fraisLivreur.trim() &&
+
       (
+
         !Number.isFinite(
           toNumber(setting.fraisLivreur)
         ) ||
+
         toNumber(setting.fraisLivreur) < 0
+
       )
+
     ) {
 
       newErrors.fraisLivreur =
@@ -236,11 +360,22 @@ export default function Settings({ navigation }) {
 
   };
 
-  // Enregistrer les paramètres
+  // API PUT : Enregistrer les paramètres
 
   const onSubmit = async () => {
 
-    if (saving) return;
+    if (saving || loading) return;
+
+    if (!token) {
+
+      Alert.alert(
+        'Session absente',
+        'Veuillez vous reconnecter.'
+      );
+
+      return;
+
+    }
 
     if (!validateForm()) {
 
@@ -258,30 +393,93 @@ export default function Settings({ navigation }) {
       setSaving(true);
 
       const data = {
+
         ...setting,
+
         prixbase: toNumber(setting.prixbase),
+
         tarifKm: toNumber(setting.tarifKm),
+
         fraisLivreur: setting.fraisLivreur.trim()
           ? toNumber(setting.fraisLivreur)
           : '',
+
       };
 
-      await api.put('/settings', data);
+      await axios.put(
 
-      await fetchSettings();
+        `${BASE_URL}/settings`,
+
+        data,
+
+        {
+
+          headers: {
+            accessToken: token,
+            'Content-Type': 'application/json',
+          },
+
+          timeout: 15000,
+
+        }
+
+      );
+
+      console.log(
+        'Paramètres enregistrés avec succès'
+      );
+
+      const refreshed = await fetchSettings();
 
       Alert.alert(
+
         'Succès',
-        'Les paramètres ont été enregistrés.'
+
+        refreshed
+          ? 'Les paramètres ont été enregistrés.'
+          : 'Les paramètres ont été enregistrés, mais leur actualisation a échoué.'
+
       );
 
     } catch (err) {
 
-      Alert.alert(
-        'Erreur',
-        err.response?.data?.message ||
-        'Impossible de modifier les paramètres.'
+      console.log(
+        'Erreur modification Settings :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      if (err.response?.status === 401) {
+
+        Alert.alert(
+          'Session expirée',
+          'Veuillez vous reconnecter.'
+        );
+
+      } else if (err.response?.status === 403) {
+
+        Alert.alert(
+          'Accès refusé',
+          "Vous n'avez pas les droits nécessaires."
+        );
+
+      } else {
+
+        Alert.alert(
+
+          'Erreur',
+
+          err.response?.data?.message ||
+          err.response?.data?.error ||
+          'Impossible de modifier les paramètres.'
+
+        );
+
+      }
 
     } finally {
 
@@ -300,9 +498,13 @@ export default function Settings({ navigation }) {
       {/* Bouton Retour */}
 
       <TouchableOpacity
+
         style={styles.backButton}
+
         onPress={() => navigation.goBack()}
+
         disabled={saving}
+
       >
 
         <ArrowLeft size={22} color="#198754" />
@@ -337,8 +539,11 @@ export default function Settings({ navigation }) {
           </Text>
 
           <TouchableOpacity
+
             style={styles.saveButton}
-            onPress={fetchSettings}
+
+            onPress={() => fetchSettings()}
+
           >
 
             <RefreshCw
@@ -357,18 +562,25 @@ export default function Settings({ navigation }) {
       ) : (
 
         <KeyboardAvoidingView
+
           style={{ flex: 1 }}
+
           behavior={
             Platform.OS === 'ios'
               ? 'padding'
               : undefined
           }
+
         >
 
           <ScrollView
+
             style={styles.content}
+
             showsVerticalScrollIndicator={false}
+
             keyboardShouldPersistTaps="handled"
+
           >
 
             {/* En-tête de la page */}
@@ -409,6 +621,8 @@ export default function Settings({ navigation }) {
 
               </View>
 
+              {/* Tarif de base */}
+
               <PriceInput
                 label="Tarif de base"
                 description="Montant de base d’une livraison."
@@ -418,9 +632,12 @@ export default function Settings({ navigation }) {
                 }
                 icon={Wallet}
                 error={errors.prixbase}
+                disabled={saving}
               />
 
               <View style={styles.separator} />
+
+              {/* Tarif par kilomètre */}
 
               <PriceInput
                 label="Tarif par kilomètre"
@@ -431,9 +648,12 @@ export default function Settings({ navigation }) {
                 }
                 icon={Route}
                 error={errors.tarifKm}
+                disabled={saving}
               />
 
               <View style={styles.separator} />
+
+              {/* Frais du livreur */}
 
               <PriceInput
                 label="Frais du livreur"
@@ -444,6 +664,7 @@ export default function Settings({ navigation }) {
                 }
                 icon={Truck}
                 error={errors.fraisLivreur}
+                disabled={saving}
               />
 
             </View>
@@ -465,12 +686,16 @@ export default function Settings({ navigation }) {
             {/* Bouton Enregistrer */}
 
             <TouchableOpacity
+
               style={[
                 styles.saveButton,
                 saving && styles.disabledButton,
               ]}
+
               onPress={onSubmit}
+
               disabled={saving}
+
             >
 
               {saving ? (
@@ -484,9 +709,11 @@ export default function Settings({ navigation }) {
               )}
 
               <Text style={styles.saveText}>
+
                 {saving
                   ? 'Enregistrement...'
                   : 'Enregistrer les paramètres'}
+
               </Text>
 
             </TouchableOpacity>
@@ -494,9 +721,13 @@ export default function Settings({ navigation }) {
             {/* Bouton Réinitialiser */}
 
             <TouchableOpacity
+
               style={styles.resetButton}
-              onPress={fetchSettings}
+
+              onPress={() => fetchSettings()}
+
               disabled={saving}
+
             >
 
               <RefreshCw
@@ -524,7 +755,7 @@ export default function Settings({ navigation }) {
 
 }
 
-// Styles
+// STYLES
 
 const styles = StyleSheet.create({
 

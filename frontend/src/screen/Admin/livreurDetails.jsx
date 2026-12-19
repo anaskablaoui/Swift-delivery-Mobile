@@ -1,4 +1,9 @@
-import React, { useEffect, useState } from 'react';
+
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+} from 'react';
 
 import {
   View,
@@ -29,7 +34,11 @@ import {
 
 import AdminHeader from '../Components/AdminHeader';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 const VEHICLES = [
   { value: 'moto', label: 'Moto', icon: Bike },
@@ -43,8 +52,6 @@ const initialValues = {
   email: '',
   telephone: '',
   type_vehicule: '',
-  password: '',
-  passwordConfirm: '',
 };
 
 // Composant pour les champs du formulaire
@@ -113,68 +120,151 @@ export default function LivreurDetails({
   navigation,
 }) {
 
+  const { authData } = useAuth();
+
+  const token = authData?.accessToken;
+
   const id = route?.params?.id;
 
   const [livreur, setLivreur] = useState(initialValues);
+
   const [errors, setErrors] = useState({});
 
   const [loading, setLoading] = useState(true);
+
   const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState('');
 
-  // Récupérer les informations du livreur
+  // API GET : Récupérer les informations du livreur
 
-  const fetchLivreur = async () => {
+  const fetchLivreur = useCallback(async (signal) => {
 
     try {
 
       setLoading(true);
+
       setError('');
 
       if (id == null) {
 
-        setError('Identifiant du livreur manquant.');
+        setError(
+          'Identifiant du livreur manquant.'
+        );
+
         return;
 
       }
 
-      const response = await api.get(
-        `/livreurs/${id}`
+      if (!token) {
+
+        setError(
+          'Session absente. Reconnectez-vous.'
+        );
+
+        return;
+
+      }
+
+      const response = await axios.get(
+
+        `${BASE_URL}/livreurs/${id}`,
+
+        {
+
+          headers: {
+            accessToken: token,
+          },
+
+          timeout: 15000,
+
+          signal,
+
+        }
+
       );
+
+      if (signal?.aborted) return;
 
       const data = response.data;
 
       setLivreur({
+
         nom: data.User?.nom || '',
+
         prenom: data.User?.prenom || '',
+
         email: data.User?.email || '',
-        telephone: String(data.User?.telephone ?? ''),
+
+        telephone: String(
+          data.User?.telephone ?? ''
+        ),
+
         type_vehicule: data.type_vehicule || '',
-        password: '',
-        passwordConfirm: '',
+
       });
 
       setErrors({});
 
+      console.log(
+        'Informations du livreur récupérées avec succès'
+      );
+
     } catch (err) {
 
-      setError(
-        'Impossible de récupérer les informations du livreur.'
+      if (signal?.aborted) return;
+
+      console.log(
+        'Erreur LivreurDetails :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      if (err.response?.status === 401) {
+
+        setError(
+          'Session refusée ou expirée. Reconnectez-vous.'
+        );
+
+      } else if (err.response?.status === 404) {
+
+        setError('Livreur introuvable.');
+
+      } else {
+
+        setError(
+          'Impossible de récupérer les informations du livreur.'
+        );
+
+      }
 
     } finally {
 
-      setLoading(false);
+      if (!signal?.aborted) {
+
+        setLoading(false);
+
+      }
 
     }
 
-  };
+  }, [id, token]);
+
+  // Chargement automatique
 
   useEffect(() => {
 
-    fetchLivreur();
+    const controller = new AbortController();
 
-  }, [id]);
+    fetchLivreur(controller.signal);
+
+    return () => controller.abort();
+
+  }, [fetchLivreur]);
 
   // Modifier un champ
 
@@ -199,11 +289,15 @@ export default function LivreurDetails({
     const newErrors = {};
 
     if (!livreur.nom.trim()) {
+
       newErrors.nom = 'Le nom est obligatoire.';
+
     }
 
     if (!livreur.prenom.trim()) {
+
       newErrors.prenom = 'Le prénom est obligatoire.';
+
     }
 
     if (!livreur.email.trim()) {
@@ -221,16 +315,16 @@ export default function LivreurDetails({
     }
 
     if (!livreur.telephone.trim()) {
+
       newErrors.telephone =
         'Le téléphone est obligatoire.';
+
     }
 
-    if (
-      livreur.password !== livreur.passwordConfirm
-    ) {
+    if (!livreur.type_vehicule) {
 
-      newErrors.passwordConfirm =
-        'Les mots de passe ne correspondent pas.';
+      newErrors.type_vehicule =
+        'Veuillez sélectionner un véhicule.';
 
     }
 
@@ -240,11 +334,33 @@ export default function LivreurDetails({
 
   };
 
-  // Enregistrer les modifications
+  // API PUT : Enregistrer les modifications
 
   const onSubmit = async () => {
 
     if (saving) return;
+
+    if (!token) {
+
+      Alert.alert(
+        'Session absente',
+        'Veuillez vous reconnecter.'
+      );
+
+      return;
+
+    }
+
+    if (id == null) {
+
+      Alert.alert(
+        'Erreur',
+        'Identifiant du livreur manquant.'
+      );
+
+      return;
+
+    }
 
     if (!validateForm()) {
 
@@ -261,40 +377,99 @@ export default function LivreurDetails({
 
       setSaving(true);
 
-      const {
-        password,
-        passwordConfirm,
-        ...data
-      } = livreur;
+      const data = {
 
-      data.nom = data.nom.trim();
-      data.prenom = data.prenom.trim();
-      data.email = data.email.trim();
-      data.telephone = data.telephone.trim();
+        nom: livreur.nom.trim(),
 
-      await api.put(
-        `/livreurs/${id}`,
-        data
+        prenom: livreur.prenom.trim(),
+
+        email: livreur.email.trim(),
+
+        telephone: livreur.telephone.trim(),
+
+        type_vehicule: livreur.type_vehicule,
+
+      };
+
+      await axios.put(
+
+        `${BASE_URL}/livreurs/${id}`,
+
+        data,
+
+        {
+
+          headers: {
+            accessToken: token,
+            'Content-Type': 'application/json',
+          },
+
+          timeout: 15000,
+
+        }
+
+      );
+
+      console.log(
+        'Livreur modifié avec succès'
       );
 
       Alert.alert(
+
         'Succès',
+
         'Les informations du livreur ont été modifiées.',
+
         [
           {
             text: 'OK',
             onPress: () => navigation.goBack(),
           },
-        ]
+        ],
+
+        { cancelable: false }
+
       );
 
     } catch (err) {
 
-      Alert.alert(
-        'Erreur',
-        err.response?.data?.message ||
-        'Impossible de modifier le livreur.'
+      console.log(
+        'Erreur modification livreur :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      if (err.response?.status === 401) {
+
+        Alert.alert(
+          'Session expirée',
+          'Veuillez vous reconnecter.'
+        );
+
+      } else if (err.response?.status === 404) {
+
+        Alert.alert(
+          'Erreur',
+          'Livreur introuvable.'
+        );
+
+      } else {
+
+        Alert.alert(
+
+          'Erreur',
+
+          err.response?.data?.message ||
+          err.response?.data?.error ||
+          'Impossible de modifier le livreur.'
+
+        );
+
+      }
 
     } finally {
 
@@ -313,8 +488,13 @@ export default function LivreurDetails({
       {/* Bouton Retour */}
 
       <TouchableOpacity
+
         style={styles.backButton}
+
         onPress={() => navigation.goBack()}
+
+        disabled={saving}
+
       >
 
         <ArrowLeft size={22} color="#198754" />
@@ -349,8 +529,11 @@ export default function LivreurDetails({
           </Text>
 
           <TouchableOpacity
+
             style={styles.saveButton}
-            onPress={fetchLivreur}
+
+            onPress={() => fetchLivreur()}
+
           >
 
             <RefreshCw
@@ -369,18 +552,25 @@ export default function LivreurDetails({
       ) : (
 
         <KeyboardAvoidingView
+
           style={{ flex: 1 }}
+
           behavior={
             Platform.OS === 'ios'
               ? 'padding'
               : undefined
           }
+
         >
 
           <ScrollView
+
             style={styles.content}
+
             showsVerticalScrollIndicator={false}
+
             keyboardShouldPersistTaps="handled"
+
           >
 
             <Text style={styles.pageTitle}>
@@ -486,7 +676,7 @@ export default function LivreurDetails({
 
             </View>
 
-            {/* Type de véhicule */}
+            {/* Informations professionnelles */}
 
             <View style={styles.card}>
 
@@ -516,17 +706,21 @@ export default function LivreurDetails({
                   return (
 
                     <TouchableOpacity
+
                       key={vehicle.value}
+
                       style={[
                         styles.vehicleButton,
                         selected && styles.activeVehicle,
                       ]}
+
                       onPress={() =>
                         updateField(
                           'type_vehicule',
                           vehicle.value
                         )
                       }
+
                     >
 
                       <Icon
@@ -556,17 +750,29 @@ export default function LivreurDetails({
 
               </View>
 
+              {errors.type_vehicule ? (
+
+                <Text style={styles.errorText}>
+                  {errors.type_vehicule}
+                </Text>
+
+              ) : null}
+
             </View>
 
-            {/* Enregistrer */}
+            {/* Bouton Enregistrer */}
 
             <TouchableOpacity
+
               style={[
                 styles.saveButton,
                 saving && { opacity: 0.6 },
               ]}
+
               onPress={onSubmit}
+
               disabled={saving}
+
             >
 
               {saving ? (
@@ -580,19 +786,25 @@ export default function LivreurDetails({
               )}
 
               <Text style={styles.saveText}>
+
                 {saving
                   ? 'Enregistrement...'
                   : 'Enregistrer les modifications'}
+
               </Text>
 
             </TouchableOpacity>
 
-            {/* Annuler */}
+            {/* Bouton Annuler */}
 
             <TouchableOpacity
+
               style={styles.cancelButton}
+
               onPress={() => navigation.goBack()}
+
               disabled={saving}
+
             >
 
               <Text style={styles.cancelText}>
@@ -615,7 +827,7 @@ export default function LivreurDetails({
 
 }
 
-// Styles
+// STYLES
 
 const styles = StyleSheet.create({
 

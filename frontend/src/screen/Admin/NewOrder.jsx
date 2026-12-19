@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 
 import {
@@ -26,7 +27,10 @@ import {
 
 import AdminHeader from '../Components/AdminHeader';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 const TYPES = [
   { value: 'restaurant', label: 'Restaurant' },
@@ -93,6 +97,9 @@ function FormInput({
 
 export default function NewOrder({ navigation }) {
 
+  const { authData } = useAuth();
+  const token = authData?.accessToken;
+
   const [form, setForm] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -143,11 +150,19 @@ export default function NewOrder({ navigation }) {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Ajouter la commande
+  // API : Ajouter une commande
 
   const onSubmit = async () => {
 
     if (saving) return;
+
+    if (!token) {
+      Alert.alert(
+        'Session indisponible',
+        'Veuillez vous reconnecter.'
+      );
+      return;
+    }
 
     if (!validateForm()) {
 
@@ -170,7 +185,23 @@ export default function NewOrder({ navigation }) {
         ),
       };
 
-      await api.post('/commandes', data);
+      // Appel direct à l'API avec Axios
+
+      const response = await axios.post(
+        `${BASE_URL}/commandes`,
+        data,
+        {
+          headers: {
+            accessToken: token,
+          },
+          timeout: 15000,
+        }
+      );
+
+      console.log(
+        'Commande créée :',
+        response.status
+      );
 
       Alert.alert(
         'Succès',
@@ -188,11 +219,38 @@ export default function NewOrder({ navigation }) {
 
     } catch (error) {
 
-      Alert.alert(
-        'Erreur',
-        error.response?.data?.message ||
-        'Impossible de créer la commande.'
+      console.log(
+        'Erreur création commande :',
+        error.message
       );
+
+      console.log(
+        'Status :',
+        error.response?.status
+      );
+
+      console.log(
+        'Backend :',
+        error.response?.data
+      );
+
+      if (error.response?.status === 401) {
+
+        Alert.alert(
+          'Session refusée ou expirée',
+          'Veuillez vous reconnecter.'
+        );
+
+      } else {
+
+        Alert.alert(
+          'Erreur',
+          error.response?.data?.message ||
+          error.response?.data?.error ||
+          'Impossible de créer la commande.'
+        );
+
+      }
 
     } finally {
 
@@ -270,7 +328,7 @@ export default function NewOrder({ navigation }) {
                   style={[
                     styles.typeButton,
                     form.type_commande === type.value &&
-                      styles.activeType,
+                    styles.activeType,
                   ]}
                   onPress={() =>
                     updateField(
@@ -284,7 +342,7 @@ export default function NewOrder({ navigation }) {
                     style={[
                       styles.typeText,
                       form.type_commande === type.value &&
-                        styles.activeTypeText,
+                      styles.activeTypeText,
                     ]}
                   >
                     {type.label}
