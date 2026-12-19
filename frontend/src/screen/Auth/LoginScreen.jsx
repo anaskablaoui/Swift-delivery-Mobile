@@ -24,6 +24,7 @@ import {
 import { saveAuthData, getAuthData, removeAuthData } from '../../services/storageService.js';
 import axios from 'axios';
 import {useAuth} from '../../Context/authContext.jsx'
+import { Alert } from 'react-native';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
@@ -33,19 +34,38 @@ export default function LoginScreen({ navigation }) {
   const [focusedInput, setFocusedInput] = useState(null);
   const {login} = useAuth()
 
-  const handleLogin = () => {
-    const data = { email, password }
-    console.log('Connexion :', data);
-    axios.post('http://192.168.1.48:3000/api/auth/login',data).then(async (response)=>{
-      console.log('Réponse du serveur :', response.data);
-      await login(response.data)
-      console.log('login succed ');
+const handleLogin = async () => {
 
-    }).catch((error)=>{
-      console.log('erreur',error);
-    })
+  if (!email.trim() || !password) {
+    Alert.alert(
+      'Erreur',
+      'Veuillez remplir tous les champs.'
+    );
+    return;
+  }
 
-  };
+  try {
+    const response = await axios.post(
+      'http://172.20.10.10:3000/api/auth/login',
+      {
+        email: email.trim(),
+        password: password
+      },
+      {
+        timeout: 10000
+      }
+    );
+
+    await login(response.data);
+
+  } catch (error) {
+    Alert.alert(
+      'Erreur de connexion',
+      error.response?.data?.message ||
+      'Vérifiez vos identifiants et la connexion au serveur.'
+    );
+  }
+};
 
   return (
     <ImageBackground
