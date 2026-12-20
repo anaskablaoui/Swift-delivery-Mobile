@@ -24,14 +24,14 @@ export default function App() {
     switch (authData.user.role) {
 
       case 'admin':
-        console.log("authData is admin");
+        console.log("authData is admin"+ authData.user.id);
         return <AdminNavigation />;
       case 'client':
-        console.log("authData is client");
+        console.log("authData is client"+ authData.accessToken);
         return <ClientNavition />;
       case 'livreur':
         console.log("authData is livreur");
-        return <LivreurNavigation />;
+    return <LivreurNavigation />;
       default:
         return <AuthNavigation />;
     }

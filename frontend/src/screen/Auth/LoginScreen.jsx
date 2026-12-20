@@ -5,12 +5,12 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Truck,
   Mail,
@@ -39,14 +39,14 @@ export default function LoginScreen({ navigation }) {
     console.log('Connexion :', data);
     //axios.post('http://192.168.1.24:3000/api/auth/login',data).then(async (response)=>{
     // Salma
-    axios.post(`${API_URL}/auth/login`, data).then(async (response)=>{
-      console.log('Réponse du serveur :', response.data);
-      await login(response.data)
-      console.log('login succed ');
-
-    }).catch((error)=>{
-      console.log('erreur',error);
-    })
+    axios.post(`${API_URL}/auth/login`, data)
+        .then(async (response) => {
+            await login(response.data);
+            console.log('Connexion réussie');
+        })
+        .catch((error) => {
+            console.log('Erreur de connexion :', error.message);
+        });
 
   };
 
