@@ -1,224 +1,128 @@
-import React, {
-    useCallback,
-    useState,
-    useRef,
-    useMemo
-} from 'react';
-
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Text, FlatList } from 'react-native';
-
-import { SafeAreaView } from 'react-native-safe-area-context';
-
 import OrderCard from '../../Components/Livreur/OrderCard';
-
 import SearchBar from '../../Components/Livreur/SearchBar';
-
 import OrderFilters from '../../Components/Livreur/OrderFilters';
-
 import Pagination from '../../Components/Livreur/Pagination';
-
-import LoadingIndicator, {
-    ErrorMessage,
-    EmptyState
-} from '../../Components/Livreur/LoadingIndicator';
-
-import { ui } from '../../Components/Livreur/theme';
-
-import useLivreurResource from '../../hooks/useLivreurResource';
-
+import LoadingIndicator, { ErrorMessage, EmptyState } from '../../Components/Livreur/LoadingIndicator';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
 import { useLivreurData } from '../../Context/LivreurDataContext';
 
-const ITEMS_PER_PAGE = 10;
+import API_URL from '../../services/apiConfig';
+import styles from './styles';
 
+const ITEMS_PER_PAGE = 10;
 const EMPTY_ORDERS = [];
 
-const keyExtractor = order => String(order.id);
-
 export default function OrderHistoryScreen({ navigation }) {
-  console.log('RENDER OrderHistoryScreen');
+  const { authData } = useAuth();
+  const accessToken = authData?.accessToken;
+  const { version } = useLivreurData();
+  const [orders, setOrders] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshIndex, setRefreshIndex] = useState(0);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const listRef = useRef(null);
+  // Réinitialisation si le compte ou la ressource change.
+  useEffect(() => {
+    setOrders(null);
+  }, [accessToken]);
 
-    const { version, livreurApi } = useLivreurData();
+  // Requête au montage, si les dépendances changent ou lors d'une actualisation.
+  useEffect(() => {
+    if (!accessToken) {
+      setOrders(null);
+      setError('Utilisateur non connecté');
+      setLoading(false);
+      return;
+    }
 
-    const [search, setSearch] = useState('');
-    const [status, setStatus] = useState('');
-    const [page, setPage] = useState(1);
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
 
-    const listRef = useRef(null);
-
-    // Récupération des commandes
-
-    const fetcher = useCallback(async signal => {
-
-      console.log('API : Chargement Commandes');
-
-        const response = await livreurApi.get('/commandes', {
-            params: { search, status },
-            signal
+    const timeout = setTimeout(() => {
+      axios.get(`${API_URL}/commandes`, {
+        headers: { accessToken },
+        params: { search, status },
+        signal: controller.signal,
+      })
+        .then((response) => {
+          if (controller.signal.aborted) return;
+          if (!Array.isArray(response.data)) throw new Error('Format des commandes invalide');
+          setOrders(response.data);
+        })
+        .catch((e) => {
+          if (controller.signal.aborted) return;
+          setError(typeof e.response?.data?.message === 'string' ? e.response.data.message : e.message || 'Une erreur est survenue.');
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
         });
+    }, 500);
 
-        if (!Array.isArray(response.data)) {
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [accessToken, search, status, version, refreshIndex]);
 
-            throw new Error('Format des commandes invalide');
-        }
+  const refresh = () => setRefreshIndex(previous => previous + 1);
 
-        return response.data;
+  const allOrders = orders || EMPTY_ORDERS;
+  const totalPages = Math.max(1, Math.ceil(allOrders.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
 
-    }, [search, status, livreurApi]);
+  // Conserve la même liste visible tant que les données et la page ne changent pas.
+  const visibleOrders = useMemo(() => {
+    return allOrders.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  }, [allOrders, currentPage]);
 
-    const {
-        data,
-        loading,
-        error,
-        refresh
-    } = useLivreurResource(fetcher, 500, {
+  const handleDetails = useCallback(id => navigation.navigate('DeliveryDetails', { id }), [navigation]);
+  const handleMission = useCallback(id => navigation.navigate('Mission', { id }), [navigation]);
 
-        staleTime: 30000,
+  const renderOrder = useCallback(({ item }) => (
+    <OrderCard order={item} onDetails={handleDetails} onMission={handleMission} />
+  ), [handleDetails, handleMission]);
 
-        invalidationVersion: version
+  const changePage = useCallback(next => {
+    setPage(next);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }, []);
 
-    });
-
-    const orders = data || EMPTY_ORDERS;
-
-    const totalPages = Math.max(
-        1,
-        Math.ceil(orders.length / ITEMS_PER_PAGE)
-    );
-
-    const currentPage = Math.min(page, totalPages);
-
-    // Mémoriser les commandes de la page actuelle
-
-    const visibleOrders = useMemo(() => {
-
-        return orders.slice(
-            (currentPage - 1) * ITEMS_PER_PAGE,
-            currentPage * ITEMS_PER_PAGE
-        );
-
-    }, [orders, currentPage]);
-
-    // Navigation vers les détails
-
-    const handleDetails = useCallback(id => {
-
-        navigation.navigate('DeliveryDetails', { id });
-
-    }, [navigation]);
-
-    // Navigation vers la mission
-
-    const handleMission = useCallback(id => {
-
-        navigation.navigate('Mission', { id });
-
-    }, [navigation]);
-
-    // Affichage d'une commande
-
-    const renderOrder = useCallback(({ item }) => (
-
-        <OrderCard
-            order={item}
-            onDetails={handleDetails}
-            onMission={handleMission}
+  return (
+    <SafeAreaView style={[styles.container, styles.screenPadding]} edges={['top', 'left', 'right']}>
+      <Text style={[styles.title, styles.screenTitle]}>Historique des commandes</Text>
+      <SearchBar value={search} onChangeText={text => {
+        setPage(1);
+        setSearch(text);
+      }} />
+      <OrderFilters status={status} onStatusChange={value => {
+        setPage(1);
+        setStatus(value);
+      }} />
+      <ErrorMessage message={error} onRetry={refresh} />
+      {loading && orders === null ? <LoadingIndicator /> : (
+        <FlatList ref={listRef} data={visibleOrders}
+          keyExtractor={item => String(item.id)}
+          renderItem={renderOrder}
+          contentContainerStyle={styles.list}
+          refreshing={loading}
+          onRefresh={() => {
+            setPage(1);
+            refresh();
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={!error && !loading ? <EmptyState message="Aucune commande trouvée" /> : null}
+          ListFooterComponent={<Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={changePage} />}
         />
-
-    ), [handleDetails, handleMission]);
-
-    // Changement de page
-
-    const changePage = useCallback(next => {
-
-        setPage(next);
-
-        listRef.current?.scrollToOffset({
-            offset: 0,
-            animated: true
-        });
-
-    }, []);
-
-    return (
-
-        <SafeAreaView
-            style={ui.screen}
-            edges={['top', 'left', 'right']}
-        >
-
-            <Text style={ui.title}>
-                Historique des commandes
-            </Text>
-
-            <SearchBar
-                value={search}
-                onChangeText={text => {
-                    setPage(1);
-                    setSearch(text);
-                }}
-            />
-
-            <OrderFilters
-                status={status}
-                onStatusChange={value => {
-                    setPage(1);
-                    setStatus(value);
-                }}
-            />
-
-            <ErrorMessage
-                message={error}
-                onRetry={refresh}
-            />
-
-            {loading && data === null ? (
-
-                <LoadingIndicator />
-
-            ) : (
-
-                <FlatList
-
-                    ref={listRef}
-
-                    data={visibleOrders}
-
-                    keyExtractor={keyExtractor}
-
-                    renderItem={renderOrder}
-
-                    contentContainerStyle={ui.list}
-
-                    refreshing={loading}
-
-                    onRefresh={() => {
-                        setPage(1);
-                        refresh();
-                    }}
-
-                    keyboardShouldPersistTaps="handled"
-
-                    showsVerticalScrollIndicator={false}
-
-                    ListEmptyComponent={
-                        !error && !loading
-                            ? <EmptyState message="Aucune commande trouvée" />
-                            : null
-                    }
-
-                    ListFooterComponent={
-                        <Pagination
-                            currentPage={currentPage}
-                            totalPages={totalPages}
-                            onPageChange={changePage}
-                        />
-                    }
-
-                />
-
-            )}
-
-        </SafeAreaView>
-
-    );
+      )}
+    </SafeAreaView>
+  );
 }

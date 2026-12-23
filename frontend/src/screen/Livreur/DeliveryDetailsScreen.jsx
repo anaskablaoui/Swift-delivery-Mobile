@@ -1,182 +1,99 @@
-import React, { useCallback } from 'react';
-
-import {
-    View,
-    Text,
-    ScrollView,
-    RefreshControl
-} from 'react-native';
-
-import { SafeAreaView } from 'react-native-safe-area-context';
-
+import React, { useEffect, useState } from 'react';
+import { View, Text, ScrollView, RefreshControl } from 'react-native';
 import { FileText } from 'lucide-react-native';
-
 import ContactCard from '../../Components/Livreur/ContactCard';
-
 import DeliveryInfoCard from '../../Components/Livreur/DeliveryInfoCard';
-
-import LoadingIndicator, {
-    ErrorMessage
-} from '../../Components/Livreur/LoadingIndicator';
-
-import { colors, ui } from '../../Components/Livreur/theme';
-
-import useLivreurResource from '../../hooks/useLivreurResource';
-
-
-import {
-    MissionEntryButton
-} from '../../Components/Livreur/MissionActions';
+import LoadingIndicator, { ErrorMessage } from '../../Components/Livreur/LoadingIndicator';
+import { MissionEntryButton } from '../../Components/Livreur/MissionActions';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
 import { useLivreurData } from '../../Context/LivreurDataContext';
 
+import API_URL from '../../services/apiConfig';
+import styles, { colors } from './styles';
+
 export default function DeliveryDetailsScreen({ route, navigation }) {
+  const { authData } = useAuth();
+  const accessToken = authData?.accessToken;
+  const { id } = route.params ?? {};
+  const { version } = useLivreurData();
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshIndex, setRefreshIndex] = useState(0);
+  // Réinitialisation si le compte ou la ressource change.
+  useEffect(() => {
+    setOrder(null);
+  }, [accessToken, id]);
 
-    const { livreurApi } = useLivreurData();
+  // Requête au montage, si les dépendances changent ou lors d'une actualisation.
+  useEffect(() => {
+    if (!accessToken || id == null) {
+      setOrder(null);
+      setError('Utilisateur non connecté ou identifiant manquant');
+      setLoading(false);
+      return;
+    }
 
-    // Récupération de l'identifiant de la commande
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
 
-    const { id } = route.params ?? {};
+    axios.get(`${API_URL}/commandes/${id}`, {
+      headers: { accessToken },
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        setOrder(response.data);
+      })
+      .catch((e) => {
+        if (controller.signal.aborted) return;
+        setError(typeof e.response?.data?.message === 'string' ? e.response.data.message : e.message || 'Une erreur est survenue.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
-    // Récupération des détails depuis le backend
+    return () => {
 
-    const fetcher = useCallback(async signal => {
+      controller.abort();
+    };
+  }, [accessToken, id, version, refreshIndex]);
 
-        if (id == null) {
-            throw new Error('Identifiant manquant');
-        }
+  const refresh = () => setRefreshIndex(previous => previous + 1);
 
-        const response = await livreurApi.get(
-            `/commandes/${id}`,
-            { signal }
-        );
-
-        return response.data;
-
-    }, [id, livreurApi]);
-
-    const {
-        data: order,
-        loading,
-        error,
-        refresh
-    } = useLivreurResource(fetcher);
-
-    return (
-
-        <SafeAreaView
-            style={ui.screen}
-            edges={['left', 'right']}
-        >
-
-            <ScrollView
-
-                contentContainerStyle={[
-                    ui.list,
-                    { paddingTop: 16 }
-                ]}
-
-                refreshControl={
-
-                    <RefreshControl
-                        refreshing={loading && !!order}
-                        onRefresh={refresh}
-                        colors={[colors.primary]}
-                    />
-
-                }
-
-            >
-
-                <ErrorMessage
-                    message={error}
-                    onRetry={refresh}
-                />
-
-                {loading && !order ? (
-
-                    <LoadingIndicator />
-
-                ) : order ? (
-
-                    <>
-
-                        {/* Informations générales */}
-
-                        <DeliveryInfoCard order={order} />
-
-                        {/* Point de retrait */}
-
-                        <ContactCard
-
-                            title="Point de retrait"
-
-                            name={order.nom_retrait}
-
-                            address={order.adresse_retrait}
-
-                            phone={order.telephone_retrait}
-
-                        />
-
-                        {/* Point de livraison */}
-
-                        <ContactCard
-
-                            title="Point de livraison"
-
-                            name={order.nom_livraison}
-
-                            address={order.adresse_livraison}
-
-                            phone={order.telephone_livraison}
-
-                        />
-
-                        {/* Instructions spéciales */}
-
-                        <View style={ui.card}>
-
-                            <View style={ui.row}>
-
-                                <FileText
-                                    color={colors.primary}
-                                    size={22}
-                                />
-
-                                <Text style={ui.heading}>
-                                    Instructions spéciales
-                                </Text>
-
-                            </View>
-
-                            <View style={ui.divider} />
-
-                            <Text style={ui.value}>
-
-                                {order.instructionSpecial ||
-                                    'Aucune instruction spéciale'}
-
-                            </Text>
-
-                                                </View>
-
-                        {/* Démarrer ou continuer la mission */}
-
-                        <MissionEntryButton
-                            status={order.Statut}
-                            onPress={() =>
-                                navigation.navigate('Mission', {
-                                    id: order.id
-                                })
-                            }
-                        />
-
-                    </>
-
-                ) : null}
-
-            </ScrollView>
-
-        </SafeAreaView>
-    );
+  return (
+    <SafeAreaView style={[styles.container, styles.screenPadding]} edges={['left', 'right']}>
+      <ScrollView contentContainerStyle={[styles.list, styles.detailList]}
+        refreshControl={<RefreshControl refreshing={loading && !!order}
+          onRefresh={refresh} colors={[colors.primary]} />}>
+        <ErrorMessage message={error} onRetry={refresh} />
+        {loading && !order ? <LoadingIndicator /> : order ? (
+          <>
+            <DeliveryInfoCard order={order} />
+            <ContactCard title="Point de retrait"
+              name={order.nom_retrait}
+              address={order.adresse_retrait}
+              phone={order.telephone_retrait} />
+            <ContactCard title="Point de livraison"
+              name={order.nom_livraison}
+              address={order.adresse_livraison}
+              phone={order.telephone_livraison} />
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <FileText color={colors.primary} size={22} />
+                <Text style={styles.heading}>Instructions spéciales</Text>
+              </View>
+              <View style={styles.divider} />
+              <Text style={styles.value}>{order.instructionSpecial || 'Aucune instruction spéciale'}</Text>
+            </View>
+            {!error && !loading && <MissionEntryButton status={order.Statut}
+              onPress={() => navigation.navigate('Mission', { id: order.id })} />}
+          </>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
 }
