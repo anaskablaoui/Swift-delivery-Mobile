@@ -12,6 +12,7 @@ import { useLivreurData } from '../../Context/LivreurDataContext';
 
 import API_URL from '../../services/apiConfig';
 import styles from './styles';
+import { errorMessage } from '../../utils/errorMessage';
 
 const ITEMS_PER_PAGE = 10;
 const EMPTY_ORDERS = [];
@@ -59,7 +60,8 @@ export default function OrderHistoryScreen({ navigation }) {
         })
         .catch((e) => {
           if (controller.signal.aborted) return;
-          setError(typeof e.response?.data?.message === 'string' ? e.response.data.message : e.message || 'Une erreur est survenue.');
+          setError(errorMessage(e));
+          console.log('Status HTTP :', e.response?.status);
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);

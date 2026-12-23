@@ -6,9 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
 import { useLivreurData } from '../../Context/LivreurDataContext';
-
 import API_URL from '../../services/apiConfig';
 import styles from './styles';
+import { errorMessage } from '../../utils/errorMessage';
 
 export default function MissionOffersScreen() {
   const { authData } = useAuth();
@@ -20,91 +20,55 @@ export default function MissionOffersScreen() {
   const [refreshIndex, setRefreshIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  // Réinitialisation si le compte ou la ressource change.
+
   useEffect(() => {
     setOffers(null);
   }, [accessToken]);
 
-  // Requête au montage, si les dépendances changent ou lors d'une actualisation.
   useEffect(() => {
-
-  if (!accessToken) {
-    setOffers(null);
-    setError('Utilisateur non connecté');
-    setLoading(false);
-    return;
-  }
-
-  const controller = new AbortController();
-
-  setLoading(true);
-  setError('');
-
-  console.log('API : Chargement des offres de mission');
-
-  axios.get(`${API_URL}/mission`, {
-    headers: { accessToken },
-    signal: controller.signal,
-  })
-  .then(response => {
-
-    if (controller.signal.aborted) return;
-
-    console.log('Status HTTP :', response.status);
-
-    if (!Array.isArray(response.data)) {
-      console.log('Format réponse :', typeof response.data);
-      throw new Error('Format des offres invalide');
-    }
-
-    console.log('Nombre des offres :', response.data.length);
-
-    console.log(
-      'Propriétés de la première offre :',
-      Object.keys(response.data[0] ?? {})
-    );
-
-    const filteredOffers = response.data.filter(
-      offer => offer?.commande
-    );
-
-    console.log(
-      'Nombre des offres après filtrage :',
-      filteredOffers.length
-    );
-
-    setOffers(filteredOffers);
-
-  })
-  .catch(e => {
-
-    if (controller.signal.aborted) return;
-
-    console.log('Erreur API mission :', e.message);
-    console.log('Status :', e.response?.status);
-
-    setError(
-      typeof e.response?.data?.message === 'string'
-        ? e.response.data.message
-        : e.message || 'Une erreur est survenue.'
-    );
-
-  })
-  .finally(() => {
-
-    if (!controller.signal.aborted) {
+    if (!accessToken) {
+      setOffers(null);
+      setError('Utilisateur non connecté');
       setLoading(false);
+      return;
     }
 
-  });
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    console.log('API : Chargement des offres de mission');
 
-  return () => controller.abort();
+    axios.get(`${API_URL}/mission`, {
+      headers: { accessToken },
+      signal: controller.signal,
+    })
+      .then(response => {
+        if (controller.signal.aborted) return;
+        console.log('Status HTTP :', response.status);
+        if (!Array.isArray(response.data)) {
+          console.log('Format réponse :', typeof response.data);
+          throw new Error('Format des offres invalide');
+        }
+        console.log('Nombre des offres :', response.data.length);
+        console.log('Propriétés de la première offre :', Object.keys(response.data[0] ?? {}));
+        const filteredOffers = response.data.filter(offer => offer?.commande);
+        console.log('Nombre des offres après filtrage :', filteredOffers.length);
+        setOffers(filteredOffers);
+      })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        setError(errorMessage(e));
+        console.log('Status HTTP :', e.response?.status);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
-}, [accessToken, version, refreshIndex]);
+    return () => controller.abort();
+  }, [accessToken, version, refreshIndex]);
 
   const refresh = () => setRefreshIndex(previous => previous + 1);
 
-  // Empêche les doubles validations.
   const mutate = useCallback(async (id, accept) => {
     if (lock.current || !accessToken) return;
     lock.current = true;
@@ -122,12 +86,11 @@ export default function MissionOffersScreen() {
       }
 
       setOffers(previous => (previous || []).filter(offer => offer.id !== id));
-      // Le changement de version actualise les écrans concernés, offres incluses.
       setLoading(true);
       invalidateData();
       Alert.alert('Succès', accept ? 'Mission acceptée.' : 'Offre refusée.');
     } catch (e) {
-      Alert.alert('Erreur', typeof e.response?.data?.message === 'string' ? e.response.data.message : e.message || 'Une erreur est survenue.');
+      Alert.alert('Erreur', errorMessage(e));
       setRefreshIndex(previous => previous + 1);
     } finally {
       lock.current = false;
@@ -146,7 +109,6 @@ export default function MissionOffersScreen() {
     );
   }, [mutate]);
 
-  // Fonctions stables passées aux cartes de la FlatList.
   const handleAccept = useCallback(id => confirm(id, true), [confirm]);
   const handleRefuse = useCallback(id => confirm(id, false), [confirm]);
   const disabled = busy || loading || !!error;

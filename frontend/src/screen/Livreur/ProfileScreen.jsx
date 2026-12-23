@@ -10,6 +10,7 @@ import axios from 'axios';
 import API_URL from '../../services/apiConfig';
 import { useAuth } from '../../Context/authContext';
 import styles, { colors } from './styles';
+import { errorMessage } from '../../utils/errorMessage';
 
 export default function ProfileScreen({ navigation }) {
   const { authData, logout } = useAuth();
@@ -55,8 +56,8 @@ export default function ProfileScreen({ navigation }) {
     })
     .catch(e => {
       if (controller.signal.aborted) return;
-      setError('Impossible de récupérer le profil.');
-      console.log('Statut de la requête :', e.response?.status);
+      setError(errorMessage(e));
+      console.log('Status HTTP :', e.response?.status);
     })
     .finally(() => {
       if (!controller.signal.aborted) setLoading(false);
@@ -92,8 +93,7 @@ export default function ProfileScreen({ navigation }) {
       setConfirmPassword('');
     })
     .catch(e => {
-      Alert.alert('Erreur', typeof e.response?.data?.message === 'string'
-        ? e.response.data.message : 'Impossible de modifier le mot de passe.');
+      Alert.alert('Erreur', errorMessage(e));
     })
     .finally(() => setUpdatingPassword(false));
   };
@@ -121,8 +121,7 @@ export default function ProfileScreen({ navigation }) {
       Alert.alert('Succès', 'Informations personnelles mises à jour !');
     })
     .catch(e => {
-      Alert.alert('Erreur', typeof e.response?.data?.message === 'string'
-        ? e.response.data.message : 'Impossible de modifier les informations.');
+      Alert.alert('Erreur', errorMessage(e));
     })
     .finally(() => setUpdatingInfo(false));
   };

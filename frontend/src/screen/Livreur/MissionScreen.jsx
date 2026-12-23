@@ -10,9 +10,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
 import { useLivreurData } from '../../Context/LivreurDataContext';
-
 import API_URL from '../../services/apiConfig';
 import styles, { colors } from './styles';
+import { errorMessage } from '../../utils/errorMessage';
 
 export default function MissionScreen({ route }) {
   const { authData } = useAuth();
@@ -25,12 +25,11 @@ export default function MissionScreen({ route }) {
   const [refreshIndex, setRefreshIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  // Réinitialisation si le compte ou la ressource change.
+
   useEffect(() => {
     setOrder(null);
   }, [accessToken, id]);
 
-  // Requête au montage, si les dépendances changent ou lors d'une actualisation.
   useEffect(() => {
     if (!accessToken || id == null) {
       setOrder(null);
@@ -47,22 +46,20 @@ export default function MissionScreen({ route }) {
       headers: { accessToken },
       signal: controller.signal,
     })
-      .then((response) => {
+      .then(response => {
         if (controller.signal.aborted) return;
         setOrder(response.data);
       })
-      .catch((e) => {
+      .catch(e => {
         if (controller.signal.aborted) return;
-        setError(typeof e.response?.data?.message === 'string' ? e.response.data.message : e.message || 'Une erreur est survenue.');
+        setError(errorMessage(e));
+        console.log('Status HTTP :', e.response?.status);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
 
-    return () => {
-
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [accessToken, id, version, refreshIndex]);
 
   const refresh = () => setRefreshIndex(previous => previous + 1);
@@ -73,7 +70,7 @@ export default function MissionScreen({ route }) {
     setBusy(true);
 
     try {
-      // Vérification du statut réel avant de demander la transition au serveur.
+      // Vérifier le statut actuel avant de demander une transition.
       const response = await axios.get(`${API_URL}/commandes/${id}`, {
         headers: { accessToken },
       });
@@ -90,9 +87,8 @@ export default function MissionScreen({ route }) {
 
       Alert.alert('Succès', 'Statut de la mission mis à jour.');
     } catch (e) {
-      Alert.alert('Erreur', (typeof e.response?.data?.message === 'string' ? e.response.data.message : e.message || 'Une erreur est survenue.') + '\nVérifie le statut avant de réessayer.');
+      Alert.alert('Erreur', errorMessage(e) + '\nVérifie le statut avant de réessayer.');
     } finally {
-      // Un seul mécanisme de rechargement : la version, pas refresh() en plus.
       setLoading(true);
       invalidateData();
       lock.current = false;
@@ -123,12 +119,10 @@ export default function MissionScreen({ route }) {
             <MissionActions status={order.Statut} busy={busy || loading || !!error} onAction={confirmAction} />
             <MissionProgress status={order.Statut} />
             <ContactCard title="Point de retrait"
-              name={order.nom_retrait}
-              address={order.adresse_retrait}
+              name={order.nom_retrait} address={order.adresse_retrait}
               phone={order.telephone_retrait} />
             <ContactCard title="Point de livraison"
-              name={order.nom_livraison}
-              address={order.adresse_livraison}
+              name={order.nom_livraison} address={order.adresse_livraison}
               phone={order.telephone_livraison} />
             <View style={styles.card}>
               <View style={styles.row}>
