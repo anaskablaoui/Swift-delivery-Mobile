@@ -27,17 +27,18 @@ import { colors, ui } from '../../Components/Livreur/theme';
 
 import useLivreurResource from '../../hooks/useLivreurResource';
 
-import livreurApi from '../../services/livreurApi';
-
 import { useAuth } from '../../Context/authContext';
+import { useLivreurData } from '../../Context/LivreurDataContext';
 
 export default function ProfileScreen() {
 
     const { logout } = useAuth();
 
+    const { livreurApi } = useLivreurData();
     // Récupérer les informations du livreur
 
     const fetcher = useCallback(async signal => {
+        console.log('TEST : Appel API GET /auth/me');
 
         const response = await livreurApi.get(
             '/auth/me',
@@ -64,15 +65,16 @@ export default function ProfileScreen() {
             photo: user.photo
         };
 
-    }, []);
+    }, [livreurApi]);
 
     const {
-        data: user,
-        loading,
-        error,
-        refresh
-    } = useLivreurResource(fetcher);
-
+    data: user,
+    loading,
+    error,
+    refresh
+} = useLivreurResource(fetcher, 0, {
+    refreshOnFocus: false
+});
     // Modifier les informations personnelles
 
     async function updateInfo(data) {

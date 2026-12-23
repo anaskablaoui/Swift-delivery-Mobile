@@ -1,31 +1,30 @@
 import axios from 'axios';
-import { getAuthData } from './storageService';
 import API_URL from './apiConfig';
 
-const livreurApi = axios.create({
-    baseURL: API_URL,
-    timeout: 15000,
-});
+export function createLivreurApi(accessToken) {
 
-// Ajouter automatiquement le JWT aux requêtes
-livreurApi.interceptors.request.use(
-    async (config) => {
-        const authData = await getAuthData();
+    const api = axios.create({
 
-        if (!authData?.accessToken) {
+        baseURL: API_URL,
+
+        timeout: 15000
+
+    });
+
+    // Ajouter automatiquement le JWT
+
+    api.interceptors.request.use(config => {
+
+        if (!accessToken) {
+
             throw new Error('Utilisateur non connecté');
+
         }
 
-        config.headers.accessToken = authData.accessToken;
+        config.headers.accessToken = accessToken;
 
         return config;
-    },
+    });
 
-    (error) => {
-        return Promise.reject(error);
-    }
-);
-
-console.log('API URL :', API_URL);
-
-export default livreurApi;
+    return api;
+}

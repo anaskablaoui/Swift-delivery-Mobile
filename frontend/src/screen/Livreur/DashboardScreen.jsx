@@ -7,18 +7,24 @@ import GainsChart from '../../Components/Livreur/GainsChart';
 import LoadingIndicator, { ErrorMessage } from '../../Components/Livreur/LoadingIndicator';
 import { colors, ui } from '../../Components/Livreur/theme';
 import useLivreurResource from '../../hooks/useLivreurResource';
-import livreurApi from '../../services/livreurApi';
+import { useLivreurData } from '../../Context/LivreurDataContext';
 
 export default function DashboardScreen() {
+  const { version, livreurApi } = useLivreurData();
   const fetcher = useCallback(async signal => {
+    console.log('TEST : Chargement Dashboard');
     const [dashboard, chart] = await Promise.all([
       livreurApi.get('/stats/dashboard', { signal }),
       livreurApi.get('/stats/gains-par-mois', { signal })
     ]);
     if (!dashboard.data?.stats) throw new Error('Statistiques indisponibles');
     return { stats: dashboard.data.stats, chart: chart.data };
-  }, []);
-  const { data, loading, error, refresh } = useLivreurResource(fetcher);
+  }, [livreurApi]);
+  const { data, loading, error, refresh } =
+    useLivreurResource(fetcher, 0, {
+        staleTime: 30000,
+        invalidationVersion: version
+    });
   const stats = data?.stats;
   return (
     <SafeAreaView style={ui.screen} edges={['top', 'left', 'right']}>

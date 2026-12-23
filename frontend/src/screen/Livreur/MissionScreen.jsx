@@ -33,10 +33,10 @@ import { colors, ui } from '../../Components/Livreur/theme';
 import useLivreurResource, {
     errorMessage
 } from '../../hooks/useLivreurResource';
-
-import livreurApi from '../../services/livreurApi';
+import { useLivreurData } from '../../Context/LivreurDataContext';
 
 export default function MissionScreen({ route }) {
+    const { invalidateData, livreurApi } = useLivreurData();
 
     const { id } = route.params ?? {};
 
@@ -59,7 +59,7 @@ export default function MissionScreen({ route }) {
 
         return response.data;
 
-    }, [id]);
+    }, [id, livreurApi]);
 
     const {
         data: order,
@@ -116,14 +116,16 @@ export default function MissionScreen({ route }) {
                 '\nVérifie le statut avant de réessayer.'
             );
 
-        } finally {
+       } finally {
 
-            refresh();
+           invalidateData();
 
-            lock.current = false;
+           refresh();
 
-            setBusy(false);
-        }
+           lock.current = false;
+
+           setBusy(false);
+     }
     }
 
     // Demander une confirmation

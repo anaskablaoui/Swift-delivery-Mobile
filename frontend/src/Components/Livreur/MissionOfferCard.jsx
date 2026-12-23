@@ -4,7 +4,8 @@ import { Package } from 'lucide-react-native';
 import { AddressRow, formatPrice } from './OrderCard';
 import { colors, ui } from './theme';
 
-export default function MissionOfferCard({ offer, onAccept, onRefuse, disabled }) {
+ function MissionOfferCard({ offer, onAccept, onRefuse, disabled }) {
+  console.log('RENDER MissionOfferCard :', offer.id);
   const order = offer.commande;
   if (!order) return null;
   const date = order.created_at ? new Date(order.created_at) : null;
@@ -36,3 +37,4 @@ export default function MissionOfferCard({ offer, onAccept, onRefuse, disabled }
     </View>
   </View>;
 }
+export default React.memo(MissionOfferCard);

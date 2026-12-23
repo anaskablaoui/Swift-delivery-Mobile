@@ -23,12 +23,15 @@ import { colors, ui } from '../../Components/Livreur/theme';
 
 import useLivreurResource from '../../hooks/useLivreurResource';
 
-import livreurApi from '../../services/livreurApi';
+
 import {
     MissionEntryButton
 } from '../../Components/Livreur/MissionActions';
+import { useLivreurData } from '../../Context/LivreurDataContext';
 
 export default function DeliveryDetailsScreen({ route, navigation }) {
+
+    const { livreurApi } = useLivreurData();
 
     // Récupération de l'identifiant de la commande
 
@@ -49,7 +52,7 @@ export default function DeliveryDetailsScreen({ route, navigation }) {
 
         return response.data;
 
-    }, [id]);
+    }, [id, livreurApi]);
 
     const {
         data: order,

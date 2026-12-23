@@ -61,12 +61,9 @@ export function formatPrice(price) {
 
 // Composant principal
 
-export default function OrderCard({ order, onDetails, onMission}) {
-  console.log({
-        id: order.id,
-        statut: order.Statut,
-        onMission: typeof onMission
-    });
+ function OrderCard({ order, onDetails, onMission}) {
+     console.log('RENDER OrderCard :', order.id);
+
     return (
 
         <View style={ui.card}>
@@ -195,3 +192,4 @@ export default function OrderCard({ order, onDetails, onMission}) {
 
     );
 }
+export default React.memo(OrderCard);

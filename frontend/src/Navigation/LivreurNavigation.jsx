@@ -24,6 +24,9 @@ import OrderHistoryScreen from '../screen/Livreur/OrderHistoryScreen';
 import DeliveryDetailsScreen from '../screen/Livreur/DeliveryDetailsScreen';
 
 import { colors } from '../Components/Livreur/theme';
+import {
+    LivreurDataProvider
+} from '../Context/LivreurDataContext';
 
 const Tab = createBottomTabNavigator();
 
@@ -100,6 +103,7 @@ function OrderStack() {
 export default function LivreurNavigation() {
 
     return (
+    <LivreurDataProvider>
 
         <Tab.Navigator
 
@@ -210,5 +214,6 @@ export default function LivreurNavigation() {
             />
 
         </Tab.Navigator>
+     </LivreurDataProvider>
     );
 }
