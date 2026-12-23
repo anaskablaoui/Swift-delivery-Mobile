@@ -5,7 +5,7 @@ import { useAuth } from '../Context/authContext.jsx';
 import AuthNavigation from './AuthNavigation';
 import AdminNavigation from './AdminNavigation';
 import ClientNavition from './ClientNavigation';
-import livreurNavigation from './LivreurNavigation.jsx'
+import LivreurNavigation from './LivreurNavigation.jsx'
 
 export default function App() {
 
@@ -30,8 +30,8 @@ export default function App() {
         console.log("authData is client"+ authData.accessToken);
         return <ClientNavition />;
       case 'livreur':
-        console.log("authData is livreur"+ authData.user.accessToken);
-        return <livreurNavigation />;
+        console.log("authData is livreur");
+    return <LivreurNavigation />;
       default:
         return <AuthNavigation />;
     }
