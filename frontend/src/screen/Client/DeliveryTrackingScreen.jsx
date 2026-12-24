@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState,useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,18 +15,101 @@ import {
   MapPin,
 } from 'lucide-react-native';
 
+import axios from 'axios';
+import MapView , {UrlTile, Marker, Polyline} from 'react-native-maps'
+import Svg, {Path, Circle} from 'react-native-svg';
+import { useAuth } from '../../Context/authContext';
+import DeliveryTruckIcon from '../../Components/DeliveryTruckIcon';
+import DepotPointIcon from '../../Components/DepoPointIcon';
+import PickupPointIcon from '../../Components/PickupPointIcon';
+
 // Optional: if you have `react-native-maps` installed, uncomment below
 // import MapView, { Marker, Polyline } from 'react-native-maps';
 
-const TRACKING_STEPS = [
-  { key: 'assigned', label: 'Livreur assigné', completed: true },
-  { key: 'picked_up', label: 'Commande retrait', completed: true },
-  { key: 'delivered', label: 'Commande livrée', completed: false },
-];
+
 
 export default function DeliveryTrackingScreen({ navigation, route }) {
+  const id = route?.params?.id;
   const deliveryTitle = route?.params?.title || 'Livraison A';
   const statusLabel = route?.params?.status || 'En cours';
+  const [mission, setMission] = useState(null)
+  const {authData} = useAuth();
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [routeMission , setRouteMission] =useState(null);
+  const [suivisEtat, setSuivisEtat] = useState([]);
+
+   useEffect(()=>{
+    if (!id) return;
+     if (!authData?.accessToken) {
+      setErrorMessage('Votre session est expirée. Veuillez vous reconnecter.');
+      setIsLoading(false);
+      return;
+    }
+    // retrait de la commande 
+      axios.get(`http://192.168.1.67:3000/api/location/location/${id}`,{headers: {accessToken:authData.accessToken} })
+      .then( (response)=>{
+        if(response.data)
+        {
+          setMission(response.data);
+          console.log("fetching data successfuly ")
+        }
+        setErrorMessage('')
+
+        const { livreur_latitude, livreur_longitude } = response.data || {};
+        if (livreur_latitude == null || livreur_longitude == null) {
+          console.log('Aucune position du livreur : route non chargée');
+          return;
+        }
+
+        // la route a besoin de la position du livreur (req.query côté backend)
+        return axios.get(`http://192.168.1.67:3000/api/location/mission/${id}`,{
+          headers:{accessToken:authData.accessToken},
+          params:{ latitude: livreur_latitude, longitude: livreur_longitude },
+        })
+        .then( (response)=>{
+          if(response.data)
+          {
+            setRouteMission(response.data);
+            console.log("fetchine the route ")
+          }
+        }).catch((e)=>{
+          console.log('Erreur de chargemetn de route ',e)
+          setErrorMessage('impossible de charger la route ');
+        })
+
+      }).catch((e)=>{
+        console.error('Erreur lors du chargement des missions :', e);
+        setErrorMessage('Impossible de charger vos missions.');
+      })
+      .finally(() => setIsLoading(false));
+
+      axios.get(`http://192.168.1.67:3000/api/commandes/${id}`, { headers: {
+        accessToken: authData.accessToken
+      }}).then((response)=>{
+        console.log("getting data succesfully");
+        setSuivisEtat([
+  { key: 'assigned', label: 'Livreur assigné', completed: ['assignee', 'en_retrait', 'recuperee', 'livree'].includes(response.data.Statut)},
+  { key: 'picked_up', label: 'Commande retrait', completed:['recuperee', 'livree'].includes(response.data.Statut)},
+  { key: 'delivered', label: 'Commande livrée', completed: response.data.Statut === 'livree' },
+])
+        setErrorMessage('');
+        
+      }).catch((e)=>{
+        console.log('erreur de recuperation de commande ',e)
+        setErrorMessage('erreur de recuperation de commmandes')
+      }).finally(()=>{setIsLoading(false)});
+
+       
+  },[])
+  
+ 
+  const coordone = routeMission?.routes?.[0].geometry?.coordinates?.map(([lng, lat]) => ({
+    latitude: lat,
+    longitude: lng,
+  }));
+console.log(coordone)
+
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -82,13 +165,52 @@ export default function DeliveryTrackingScreen({ navigation, route }) {
           {/* Map Area fills all available vertical space */}
           <View style={styles.mapContainer}>
             {/* Replace this placeholder with <MapView style={StyleSheet.absoluteFillObject} ... /> */}
-            <View style={styles.mapBadge}>
-              <MapPin color="#16793E" size={16} />
-              <Text style={styles.mapTitle}>Casablanca — Suivi en direct</Text>
-            </View>
-            <Text style={styles.mapSubtitle}>
-              Intégrez MapView (react-native-maps) ici pour la carte plein écran
-            </Text>
+            <MapView
+              style ={StyleSheet.absoluteFill}
+              initialRegion={{
+                latitude: Number(mission?.livreur_latitude),
+                longitude:Number(mission?.livreur_longitude),
+                latitudeDelta: 0.05,
+                longitudeDelta: 0.05
+              }}
+            >
+              {/* point de retrait marker */}
+              <Marker
+                coordinate={{
+                  latitude:Number(mission?.retrait_latitude),
+                  longitude:Number(mission?.retrait_longitude),
+                }}
+                anchor={{x:0.5, y:0.5}}
+                >
+                  <PickupPointIcon/>
+                </Marker>
+
+              {/* point de depot marker */}
+                <Marker
+                coordinate={{
+                  latitude:Number(mission?.livraison_latitude),
+                  longitude:Number(mission?.livraison_longitude),
+                }}
+                anchor={{x:0.5, y:0.5}}>
+                  <DepotPointIcon/>
+                </Marker>
+
+                {/* marker de livreur */}
+                <Marker
+                coordinate={{
+                  latitude: Number(mission?.livreur_latitude),
+                  longitude: Number(mission?.livreur_longitude),
+                }}
+                anchor={{x:0.5, y:0.5}}
+                >
+                  <DeliveryTruckIcon/>
+                </Marker>
+                <Polyline
+                  coordinates={coordone}
+                  strokeWidth={5}
+                  strokeColor="#0000FF"
+                  />
+            </MapView>
           </View>
 
           {/* Bottom Stepper Strip */}
@@ -98,8 +220,8 @@ export default function DeliveryTrackingScreen({ navigation, route }) {
             </View>
 
             <View style={styles.stepsRow}>
-              {TRACKING_STEPS.map((step, index) => {
-                const isLast = index === TRACKING_STEPS.length - 1;
+              {suivisEtat.map((step, index) => {
+                const isLast = index === suivisEtat.length - 1;
 
                 return (
                   <React.Fragment key={step.key}>
@@ -133,7 +255,7 @@ export default function DeliveryTrackingScreen({ navigation, route }) {
                       <View
                         style={[
                           styles.connector,
-                          TRACKING_STEPS[index + 1].completed
+                          suivisEtat[index + 1].completed
                             ? styles.connectorActive
                             : styles.connectorInactive,
                         ]}
@@ -242,13 +364,10 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  mapContainer: {
-    flex: 1, // Map fills everything inside trackingCard above the stepper banner
-    backgroundColor: '#E2E8F0',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
+ mapContainer: {
+  flex: 1,
+  backgroundColor: '#E2E8F0',
+},
   mapBadge: {
     flexDirection: 'row',
     alignItems: 'center',

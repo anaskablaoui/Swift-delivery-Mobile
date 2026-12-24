@@ -43,7 +43,7 @@ export default function OrdersScreen({ navigation }) {
       return;
     }
 
-    axios.get('http://192.168.1.48:3000/api/commandes', {
+    axios.get('http://192.168.1.67:3000/api/commandes', {
       headers: { accessToken: authData.accessToken },
     })
       .then((response) => {

@@ -47,7 +47,7 @@ export default function ProfileScreen({ navigation }) {
     if (!authData?.accessToken) return;
 
     axios
-      .get('http://192.168.1.48:3000/api/auth/me', {
+      .get('http://192.168.1.67:3000/api/auth/me', {
         headers: {
           accessToken: authData.accessToken,
         },
@@ -67,7 +67,7 @@ export default function ProfileScreen({ navigation }) {
   const handleUpdatePassword = () => {
     console.log('Mise à jour mot de passe :', { oldPassword, newPassword, confirmPassword });
     // Logique de changement de mot de passe
-    axios.put(`http://192.168.1.48:3000/api/auth/password`,{oldPassword,newPassword,confirmPassword}, {headers:{accessToken:authData.accessToken}})
+    axios.put(`http://192.168.1.67:3000/api/auth/password`,{oldPassword,newPassword,confirmPassword}, {headers:{accessToken:authData.accessToken}})
     .then((response)=>{
       alert('Mot de passe mis à jour avec succès !');
 
@@ -82,7 +82,7 @@ export default function ProfileScreen({ navigation }) {
 
   const handleUpdateInfo = () => {
     console.log('Mise à jour informations :', { editPhone, editEmail });
-    axios.put(`http://192.168.1.48:3000/api/auth/me`,{telephone:editPhone,email:editEmail},{headers:{accessToken:authData.accessToken}})
+    axios.put(`http://192.168.1.67:3000/api/auth/me`,{telephone:editPhone,email:editEmail},{headers:{accessToken:authData.accessToken}})
       .then((response)=>{
         alert('Informations personnelles mises à jour !');
         DevSettings.reload();
