@@ -26,11 +26,6 @@ import PickupPointIcon from '../../Components/PickupPointIcon';
 // Optional: if you have `react-native-maps` installed, uncomment below
 // import MapView, { Marker, Polyline } from 'react-native-maps';
 
-const TRACKING_STEPS = [
-  { key: 'assigned', label: 'Livreur assigné', completed: true },
-  { key: 'picked_up', label: 'Commande retrait', completed: true },
-  { key: 'delivered', label: 'Commande livrée', completed: false },
-];
 
 
 export default function DeliveryTrackingScreen({ navigation, route }) {
@@ -42,6 +37,7 @@ export default function DeliveryTrackingScreen({ navigation, route }) {
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [routeMission , setRouteMission] =useState(null);
+  const [suivisEtat, setSuivisEtat] = useState([]);
 
    useEffect(()=>{
     if (!id) return;
@@ -88,8 +84,26 @@ export default function DeliveryTrackingScreen({ navigation, route }) {
       })
       .finally(() => setIsLoading(false));
 
+      axios.get(`http://192.168.1.67:3000/api/commandes/${id}`, { headers: {
+        accessToken: authData.accessToken
+      }}).then((response)=>{
+        console.log("getting data succesfully");
+        setSuivisEtat([
+  { key: 'assigned', label: 'Livreur assigné', completed: ['assignee', 'en_retrait', 'recuperee', 'livree'].includes(response.data.Statut)},
+  { key: 'picked_up', label: 'Commande retrait', completed:['recuperee', 'livree'].includes(response.data.Statut)},
+  { key: 'delivered', label: 'Commande livrée', completed: response.data.Statut === 'livree' },
+])
+        setErrorMessage('');
+        
+      }).catch((e)=>{
+        console.log('erreur de recuperation de commande ',e)
+        setErrorMessage('erreur de recuperation de commmandes')
+      }).finally(()=>{setIsLoading(false)});
+
+       
   },[])
   
+ 
   const coordone = routeMission?.routes?.[0].geometry?.coordinates?.map(([lng, lat]) => ({
     latitude: lat,
     longitude: lng,
@@ -206,7 +220,7 @@ console.log(coordone)
             </View>
 
             <View style={styles.stepsRow}>
-              {TRACKING_STEPS.map((step, index) => {
+              {suivisEtat.map((step, index) => {
                 const isLast = index === TRACKING_STEPS.length - 1;
 
                 return (
