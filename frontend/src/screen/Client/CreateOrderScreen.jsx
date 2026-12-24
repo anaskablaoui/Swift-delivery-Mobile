@@ -98,7 +98,7 @@ export default function CreateOrderScreen({ navigation }) {
     codePostal: postalCode,
     };
 
-    axios.post(`http://192.168.1.48:3000/api/commandes`, payload, {headers: {accessToken: authData?.accessToken}})
+    axios.post(`http://192.168.1.67:3000/api/commandes`, payload, {headers: {accessToken: authData?.accessToken}})
       .then((response)=>{
         console.log('created successfully');
         navigation.goBack()

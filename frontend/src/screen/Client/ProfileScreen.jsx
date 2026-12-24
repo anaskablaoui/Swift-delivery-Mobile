@@ -47,7 +47,7 @@ export default function ProfileScreen({ navigation }) {
     if (!authData?.accessToken) return;
 
     axios
-      .get('http://192.168.1.48:3000/api/auth/me', {
+      .get('http://192.168.1.67A:3000/api/auth/me', {
         headers: {
           accessToken: authData.accessToken,
         },

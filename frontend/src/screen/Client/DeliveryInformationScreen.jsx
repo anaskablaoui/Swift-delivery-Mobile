@@ -25,7 +25,7 @@ import axios from 'axios';
 const DELIVERY_TYPES = ['restaurant', 'pharmacie', 'colis', 'courses'];
 
 export default function DeliveryInformationScreen({ navigation, route }) {
-  const id = route?.params?.id;
+  const  id = route?.params?.id;
 
   const [commande, setCommande] = useState(null);
   const {authData} = useAuth();
@@ -46,7 +46,7 @@ export default function DeliveryInformationScreen({ navigation, route }) {
       return;
     }
 
-    axios.get(`http://192.168.1.48:3000/api/commandes/${id}`  ,{ headers: {accessToken:authData.accessToken}})
+    axios.get(`http://192.168.1.67:3000/api/commandes/${id}`  ,{ headers: {accessToken:authData.accessToken}})
       .then((response) =>{
         if(response.data)
         {
@@ -74,7 +74,7 @@ export default function DeliveryInformationScreen({ navigation, route }) {
     };
     console.log('Informations validées :', payload);
 
-    axios.put(`http://192.168.1.48:3000/api/commandes/${id}`  ,payload,{ headers: {accessToken:authData.accessToken}})
+    axios.put(`http://192.168.1.67:3000/api/commandes/${id}`  ,payload,{ headers: {accessToken:authData.accessToken}})
       .then((response)=>{
         console.log('it worked');
         DevSettings.reload();
@@ -82,7 +82,7 @@ export default function DeliveryInformationScreen({ navigation, route }) {
   };
 
   const handleDelete =()=>{
-    axios.delete(`http://192.168.1.48:3000/api/commandes/${id}`,{headers: {accessToken:authData.accessToken}})
+    axios.delete(`http://192.168.1.67:3000/api/commandes/${id}`,{headers: {accessToken:authData.accessToken}})
       .then((response)=>{
         console.log('commande delted');
       })
