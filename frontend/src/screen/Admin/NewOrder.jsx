@@ -1,651 +1,661 @@
-import React, { useState } from 'react';
-
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   StyleSheet,
-  Alert,
-  ActivityIndicator,
+  ScrollView,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
+  Modal,
+  Alert,
+  
 } from 'react-native';
-
 import { SafeAreaView } from 'react-native-safe-area-context';
-
 import {
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   Package,
   MapPin,
-  Truck,
-  Navigation,
-  Check,
+  FileText,
+  X,
 } from 'lucide-react-native';
+import axios from 'axios';
+import { useAuth } from '../../Context/authContext';
 
-import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
+import MapView from 'react-native-maps';
+import { coords } from '../../services/LocationService';
+import { adresssToCoords } from '../../services/LocationService';
 
-import api from '../../services/adminService';
+// Valeurs de l'ENUM type_commande côté backend
+const DELIVERY_TYPES = ['restaurant', 'pharmacie', 'colis', 'courses'];
 
-const TYPES = [
-  { value: 'restaurant', label: 'Restaurant' },
-  { value: 'pharmacie', label: 'Pharmacie' },
-  { value: 'colis', label: 'Colis' },
-  { value: 'courses', label: 'Courses' },
-];
 
-const initialValues = {
-  type_commande: '',
-  nom_retrait: '',
-  adresse_retrait: '',
-  telephone_retrait: '',
-  nom_livraison: '',
-  adresse_livraison: '',
-  telephone_livraison: '',
-  distanceKM: '',
-  instructionSpecial: '',
-};
+export default function CreateOrderScreen({ navigation }) {
+  // General
+  const [deliveryType, setDeliveryType] = useState('');
+  const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
 
-// Composant réutilisable pour les champs
+  // Point de retrait
+  const [pickupContact, setPickupContact] = useState('');
+  const [pickupAddress, setPickupAddress] = useState('');
+  const [pickupCoords, setPickupCoords] = useState(null);
+  const [pickupPhone, setPickupPhone] = useState('');
 
-function FormInput({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  keyboardType = 'default',
-  multiline = false,
-  error,
-}) {
+  // Point de dépôt
+  const [dropoffContact, setDropoffContact] = useState('');
+  const [dropoffAddress, setDropoffAddress] = useState('');
+  const [dropoffCoords, setDropoffCoords] = useState(null);
+  const [dropoffPhone, setDropoffPhone] = useState('');
+
+  // Détails
+  const [postalCode, setPostalCode] = useState('');
+  const [driverNotes, setDriverNotes] = useState('');
+  const [myLocation, setMyLocation] = useState(null);
+
+  // Placeholder modal state until you wire your map API
+  const [mapTarget, setMapTarget] = useState(null); // 'pickup' | 'dropoff' | null
+
+  const {authData} = useAuth()
+
+  const handleOpenMapPicker = (target) => {
+    setMapTarget(target);
+    // Hook your map modal / screen here and set pickupCoords / dropoffCoords + address
+  };
+
+  const handleConfirmPlaceholderMap = () => {
+    if (mapTarget === 'pickup') {
+      setPickupCoords(myLocation);
+      fetch(`https://nominatim.openstreetmap.org/reverse?lat=${myLocation.latitude}&lon=${myLocation.longitude}&format=jsonv2&addressdetails=1`)
+        .then((response)=>
+          response.json()
+        ).then((data)=>{
+          setPickupAddress(data.display_name)
+        })
+        .catch((e)=>{
+          console.log('erreur api ',e)
+        })
+    } else if (mapTarget === 'dropoff') {
+      setDropoffCoords(myLocation);
+      fetch(`https://nominatim.openstreetmap.org/reverse?lat=${myLocation.latitude}&lon=${myLocation.longitude}&format=jsonv2&addressdetails=1`)
+        .then((response)=>
+          response.json()
+        ).then((data)=>{
+          setDropoffAddress(data.display_name)
+        })
+        .catch((e)=>{
+          console.log('erreur api ',e)
+        })
+    }
+    setMapTarget(null);
+  };
+
+  const handleSubmit = async () => {
+    
+    const pickupLocation = pickupCoords ?? await adressToCoords(pickupAddress);
+    const dropoffLocation = dropoffCoords ?? await adressToCoords(dropoffAddress);
+
+    const payload = {
+    type_commande: deliveryType,
+    nom_retrait: pickupContact,
+    adresse_retrait: pickupAddress,
+    latitude_retrait: pickupLocation.latitude ,
+    longitude_retrait: pickupLocation.longitude ,
+    telephone_retrait: pickupPhone,
+    nom_livraison: dropoffContact,
+    adresse_livraison: dropoffAddress,
+    latitude_livraison: dropoffLocation.latitude ,
+    longitude_livraison: dropoffLocation.longitude ,
+    telephone_livraison: dropoffPhone,
+    instructionSpecial: driverNotes,
+    codePostal: postalCode,
+    };
+
+    axios.post(`http://192.168.1.67:3000/api/commandes`, payload, {headers: {accessToken: authData?.accessToken}})
+      .then((response)=>{
+        console.log('created successfully');
+        navigation.goBack()
+      }).catch((e)=>{
+        console.log('erreur de creation ', e?.response?.data || e.message);
+      })
+    console.log('Informations validées :', payload);
+  };
+
+  // prendre localistion de l'utilisateur 
+  
+  useEffect( ()=>{
+    const getLocation = async ()=>{
+    const loc = await coords();
+
+    if (loc){
+      setMyLocation({
+        latitude: loc.coords.latitude,
+        longitude : loc.coords.longitude
+      })
+    }
+  } 
+  getLocation()
+  },[])
+  
   return (
-    <View style={styles.inputGroup}>
-
-      <Text style={styles.label}>
-        {label}
-      </Text>
-
-      <TextInput
-        style={[
-          styles.input,
-          multiline && styles.textArea,
-          error && styles.inputError,
-        ]}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor="#9CA3AF"
-        keyboardType={keyboardType}
-        multiline={multiline}
-      />
-
-      {error ? (
-        <Text style={styles.errorText}>
-          {error}
-        </Text>
-      ) : null}
-
-    </View>
-  );
-}
-
-// Page principale
-
-export default function NewOrder({ navigation }) {
-
-  const [form, setForm] = useState(initialValues);
-  const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(false);
-
-  // Modifier un champ
-
-  const updateField = (name, value) => {
-
-    setForm(previous => ({
-      ...previous,
-      [name]: value,
-    }));
-
-    setErrors(previous => ({
-      ...previous,
-      [name]: '',
-    }));
-
-  };
-
-  // Validation du formulaire
-
-  const validateForm = () => {
-
-    const newErrors = {};
-
-    Object.keys(initialValues).forEach(field => {
-
-      if (!String(form[field] ?? '').trim()) {
-        newErrors[field] = 'Champ obligatoire';
-      }
-
-    });
-
-    const distance = Number(
-      form.distanceKM.replace(',', '.')
-    );
-
-    if (!Number.isFinite(distance) || distance <= 0) {
-
-      newErrors.distanceKM =
-        'La distance doit être positive.';
-
-    }
-
-    setErrors(newErrors);
-
-    return Object.keys(newErrors).length === 0;
-  };
-
-  // Ajouter la commande
-
-  const onSubmit = async () => {
-
-    if (saving) return;
-
-    if (!validateForm()) {
-
-      Alert.alert(
-        'Formulaire incomplet',
-        'Veuillez remplir correctement tous les champs.'
-      );
-
-      return;
-    }
-
-    try {
-
-      setSaving(true);
-
-      const data = {
-        ...form,
-        distanceKM: Number(
-          form.distanceKM.replace(',', '.')
-        ),
-      };
-
-      await api.post('/commandes', data);
-
-      Alert.alert(
-        'Succès',
-        'La commande a été créée avec succès.',
-        [
-          {
-            text: 'OK',
-            onPress: () => {
-              setForm(initialValues);
-              navigation.goBack();
-            },
-          },
-        ]
-      );
-
-    } catch (error) {
-
-      Alert.alert(
-        'Erreur',
-        error.response?.data?.message ||
-        'Impossible de créer la commande.'
-      );
-
-    } finally {
-
-      setSaving(false);
-
-    }
-  };
-
-  return (
-
-    <SafeAreaView style={styles.container}>
-
-      <AdminHeader title="Nouvelle commande" />
-
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-      >
-
-        <ArrowLeft size={21} color="#198754" />
-
-        <Text style={styles.backText}>
-          Retour aux commandes
-        </Text>
-
-      </TouchableOpacity>
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={
-          Platform.OS === 'ios'
-            ? 'padding'
-            : undefined
-        }
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.flex}
       >
-
         <ScrollView
-          style={styles.content}
+          contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Top Header: Back + Nouvelle commande + Valider */}
+          <View style={styles.topHeader}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              activeOpacity={0.75}
+              onPress={() => navigation?.goBack()}
+            >
+              <ArrowLeft color="#0F172A" size={22} />
+            </TouchableOpacity>
 
-          <Text style={styles.pageTitle}>
-            Ajouter une commande
-          </Text>
-
-          <Text style={styles.subtitle}>
-            Remplissez les informations de livraison.
-          </Text>
-
-          {/* 1. Informations générales */}
-
-          <View style={styles.card}>
-
-            <View style={styles.sectionHeader}>
-
-              <Package size={23} color="#198754" />
-
-              <Text style={styles.sectionTitle}>
-                Informations générales
-              </Text>
-
-            </View>
-
-            <Text style={styles.label}>
-              Type de livraison
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              Nouvelle commande
             </Text>
 
-            <View style={styles.typesContainer}>
+            <TouchableOpacity
+              style={styles.validateHeaderBtn}
+              activeOpacity={0.85}
+              onPress={handleSubmit}
+            >
+              <Text style={styles.validateHeaderText}>Valider</Text>
+            </TouchableOpacity>
+          </View>
 
-              {TYPES.map(type => (
+          {/* Section 1: Information générale */}
+          <View style={[styles.card, styles.generalCardZIndex]}>
+            <Text style={styles.sectionTitle}>Information générale</Text>
 
-                <TouchableOpacity
-                  key={type.value}
-                  style={[
-                    styles.typeButton,
-                    form.type_commande === type.value &&
-                      styles.activeType,
-                  ]}
-                  onPress={() =>
-                    updateField(
-                      'type_commande',
-                      type.value
-                    )
-                  }
-                >
+            <Text style={styles.label}>type de livraison</Text>
+            <TouchableOpacity
+              style={styles.selectInput}
+              activeOpacity={0.8}
+              onPress={() => setTypeDropdownOpen(!typeDropdownOpen)}
+            >
+              <Text
+                style={[
+                  styles.selectText,
+                  !deliveryType && styles.placeholderText,
+                ]}
+              >
+                {deliveryType || 'selectionner le type'}
+              </Text>
+              {typeDropdownOpen ? (
+                <ChevronUp color="#334155" size={18} />
+              ) : (
+                <ChevronDown color="#334155" size={18} />
+              )}
+            </TouchableOpacity>
 
-                  <Text
+            {typeDropdownOpen && (
+              <View style={styles.dropdownMenu}>
+                {DELIVERY_TYPES.map((item) => (
+                  <TouchableOpacity
+                    key={item}
                     style={[
-                      styles.typeText,
-                      form.type_commande === type.value &&
-                        styles.activeTypeText,
+                      styles.dropdownItem,
+                      deliveryType === item && styles.dropdownItemActive,
                     ]}
+                    onPress={() => {
+                      setDeliveryType(item);
+                      setTypeDropdownOpen(false);
+                    }}
                   >
-                    {type.label}
-                  </Text>
-
-                </TouchableOpacity>
-
-              ))}
-
-            </View>
-
-            {errors.type_commande ? (
-
-              <Text style={styles.errorText}>
-                {errors.type_commande}
-              </Text>
-
-            ) : null}
-
-          </View>
-
-          {/* 2. Point de retrait */}
-
-          <View style={styles.card}>
-
-            <View style={styles.sectionHeader}>
-
-              <MapPin size={23} color="#198754" />
-
-              <Text style={styles.sectionTitle}>
-                Point de retrait
-              </Text>
-
-            </View>
-
-            <FormInput
-              label="Nom du contact"
-              value={form.nom_retrait}
-              onChangeText={value =>
-                updateField('nom_retrait', value)
-              }
-              placeholder="Saisir le nom"
-              error={errors.nom_retrait}
-            />
-
-            <FormInput
-              label="Adresse"
-              value={form.adresse_retrait}
-              onChangeText={value =>
-                updateField('adresse_retrait', value)
-              }
-              placeholder="Saisir l'adresse de retrait"
-              multiline
-              error={errors.adresse_retrait}
-            />
-
-            <FormInput
-              label="Téléphone"
-              value={form.telephone_retrait}
-              onChangeText={value =>
-                updateField('telephone_retrait', value)
-              }
-              placeholder="06 / 07 XX XX XX XX"
-              keyboardType="phone-pad"
-              error={errors.telephone_retrait}
-            />
-
-          </View>
-
-          {/* 3. Point de livraison */}
-
-          <View style={styles.card}>
-
-            <View style={styles.sectionHeader}>
-
-              <Truck size={23} color="#198754" />
-
-              <Text style={styles.sectionTitle}>
-                Point de livraison
-              </Text>
-
-            </View>
-
-            <FormInput
-              label="Nom du contact"
-              value={form.nom_livraison}
-              onChangeText={value =>
-                updateField('nom_livraison', value)
-              }
-              placeholder="Saisir le nom"
-              error={errors.nom_livraison}
-            />
-
-            <FormInput
-              label="Adresse"
-              value={form.adresse_livraison}
-              onChangeText={value =>
-                updateField(
-                  'adresse_livraison',
-                  value
-                )
-              }
-              placeholder="Saisir l'adresse de livraison"
-              multiline
-              error={errors.adresse_livraison}
-            />
-
-            <FormInput
-              label="Téléphone"
-              value={form.telephone_livraison}
-              onChangeText={value =>
-                updateField(
-                  'telephone_livraison',
-                  value
-                )
-              }
-              placeholder="06 / 07 XX XX XX XX"
-              keyboardType="phone-pad"
-              error={errors.telephone_livraison}
-            />
-
-          </View>
-
-          {/* 4. Détails de livraison */}
-
-          <View style={styles.card}>
-
-            <View style={styles.sectionHeader}>
-
-              <Navigation size={23} color="#198754" />
-
-              <Text style={styles.sectionTitle}>
-                Détails de livraison
-              </Text>
-
-            </View>
-
-            <FormInput
-              label="Distance (KM)"
-              value={form.distanceKM}
-              onChangeText={value =>
-                updateField('distanceKM', value)
-              }
-              placeholder="Exemple : 12"
-              keyboardType="decimal-pad"
-              error={errors.distanceKM}
-            />
-
-            <FormInput
-              label="Instructions spéciales"
-              value={form.instructionSpecial}
-              onChangeText={value =>
-                updateField(
-                  'instructionSpecial',
-                  value
-                )
-              }
-              placeholder="Saisir les détails pour le livreur..."
-              multiline
-              error={errors.instructionSpecial}
-            />
-
-          </View>
-
-          {/* Bouton Valider */}
-
-          <TouchableOpacity
-            style={[
-              styles.validateButton,
-              saving && { opacity: 0.6 },
-            ]}
-            onPress={onSubmit}
-            disabled={saving}
-          >
-
-            {saving ? (
-
-              <ActivityIndicator color="#FFFFFF" />
-
-            ) : (
-
-              <Check size={22} color="#FFFFFF" />
-
+                    <Text
+                      style={[
+                        styles.dropdownItemText,
+                        deliveryType === item && styles.dropdownItemTextActive,
+                      ]}
+                    >
+                      {item}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             )}
+          </View>
 
-            <Text style={styles.validateText}>
-              {saving
-                ? 'Création en cours...'
-                : 'Créer la commande'}
-            </Text>
+          {/* Section 2: Point de retrait */}
+          <View style={styles.card}>
+            <View style={styles.sectionHeaderRow}>
+              <Package color="#16793E" size={18} strokeWidth={2.2} />
+              <Text style={styles.sectionTitleInline}>Point de retrait</Text>
+            </View>
 
-          </TouchableOpacity>
+            <Text style={styles.label}>Nom du contact</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="saisir le nom"
+              placeholderTextColor="#9CA3AF"
+              value={pickupContact}
+              onChangeText={setPickupContact}
+            />
 
-          <View style={{ height: 25 }} />
+            <Text style={[styles.label, styles.fieldSpacing]}>adresse</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              placeholder="saisir adresse"
+              placeholderTextColor="#9CA3AF"
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              value={pickupAddress}
+              onChangeText={setPickupAddress}
+            />
 
+            <TouchableOpacity
+              style={styles.mapPickerBtn}
+              activeOpacity={0.8}
+              onPress={() => handleOpenMapPicker('pickup')}
+            >
+              <Package color="#16793E" size={16} strokeWidth={2.2} />
+              <Text style={styles.mapPickerBtnText}>
+                {pickupCoords
+                  ? 'Point de retrait sélectionné (Modifier)'
+                  : 'Choisir le point de retrait'}
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.label, styles.fieldSpacing]}>telephone</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="06/07 ********"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="phone-pad"
+              value={pickupPhone}
+              onChangeText={setPickupPhone}
+            />
+          </View>
+
+          {/* Section 3: Point de dépôt */}
+          <View style={styles.card}>
+            <View style={styles.sectionHeaderRow}>
+              <MapPin color="#16793E" size={18} strokeWidth={2.2} />
+              <Text style={styles.sectionTitleInline}>Point de dépôt</Text>
+            </View>
+
+            <Text style={styles.label}>Nom du contact</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="saisir le nom"
+              placeholderTextColor="#9CA3AF"
+              value={dropoffContact}
+              onChangeText={setDropoffContact}
+            />
+
+            <Text style={[styles.label, styles.fieldSpacing]}>adresse</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              placeholder="saisir adresse"
+              placeholderTextColor="#9CA3AF"
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              value={dropoffAddress}
+              onChangeText={setDropoffAddress}
+            />
+
+            <TouchableOpacity
+              style={styles.mapPickerBtn}
+              activeOpacity={0.8}
+              onPress={() => handleOpenMapPicker('dropoff')}
+            >
+              <Package color="#16793E" size={16} strokeWidth={2.2} />
+              <Text style={styles.mapPickerBtnText}>
+                {dropoffCoords
+                  ? 'Point de livraison sélectionné (Modifier)'
+                  : 'Choisir le point de livraison'}
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.label, styles.fieldSpacing]}>telephone</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="06/07 ********"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="phone-pad"
+              value={dropoffPhone}
+              onChangeText={setDropoffPhone}
+            />
+          </View>
+
+          {/* Section 4: Détails */}
+          <View style={styles.card}>
+            <View style={styles.sectionHeaderRow}>
+              <FileText color="#16793E" size={18} strokeWidth={2.2} />
+              <Text style={styles.sectionTitleInline}>details</Text>
+            </View>
+
+            <Text style={styles.label}>code Postal:</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="code postal"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="number-pad"
+              value={postalCode}
+              onChangeText={setPostalCode}
+            />
+
+            <Text style={[styles.label, styles.fieldSpacing]}>informations</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              placeholder="saisir des details pour le livreur"
+              placeholderTextColor="#9CA3AF"
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              value={driverNotes}
+              onChangeText={setDriverNotes}
+            />
+          </View>
         </ScrollView>
-
       </KeyboardAvoidingView>
 
-      <AdminMenu
-        navigation={navigation}
-        activeScreen="Orders"
-      />
+      {/* Placeholder Map Modal (replace with your map API picker) */}
+      <Modal
+        visible={!!mapTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMapTarget(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {mapTarget === 'pickup'
+                  ? 'Choisir le point de retrait'
+                  : 'Choisir le point de livraison'}
+              </Text>
+              <TouchableOpacity onPress={() => setMapTarget(null)}>
+                <X color="#475569" size={20} />
+              </TouchableOpacity>
+            </View>
 
+           {/* afficher mapView ici */}
+            <View style={styles.mapBoxPlaceholder}>
+           <MapView
+            style= {StyleSheet.absoluteFill}
+            initialRegion={{
+              latitude:myLocation?.latitude,
+              longitude:myLocation?.longitude,
+              latitudeDelta:0.01,
+              longitudeDelta:0.01
+            }}
+            onRegionChangeComplete={(region)=>{
+              setMyLocation({
+                latitude:region.latitude,
+                longitude:region.longitude  
+              })
+            }}
+           >
+
+
+            
+
+           </MapView>
+           <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                marginLeft: -15,
+                marginTop: -30,
+              }}
+            >
+              <MapPin size={30} color="#16793E" />
+            </View>
+            </View>
+            <TouchableOpacity
+              style={styles.modalConfirmBtn}
+              onPress={handleConfirmPlaceholderMap}
+            >
+              <Text style={styles.modalConfirmText}>Confirmer la position</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
-
   );
 }
 
-// Styles
-
 const styles = StyleSheet.create({
-
-  container: {
+  flex: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
   },
-
-  content: {
+  safeArea: {
     flex: 1,
-    paddingHorizontal: 16,
+    backgroundColor: '#F8FAFC',
   },
-
-  backButton: {
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 36,
+  },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+    gap: 10,
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  headerTitle: {
+    flex: 1,
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.4,
+  },
+  validateHeaderBtn: {
+    backgroundColor: '#16793E',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+    shadowColor: '#16793E',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  validateHeaderText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  generalCardZIndex: {
+    zIndex: 20,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 12,
+  },
+  sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 16,
-    marginBottom: 18,
+    marginBottom: 12,
   },
-
-  backText: {
-    color: '#198754',
-    fontSize: 14,
-    fontWeight: '500',
+  sectionTitleInline: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
   },
-
-  pageTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1F2937',
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+    marginBottom: 6,
   },
-
-  subtitle: {
-    color: '#6B7280',
-    fontSize: 14,
-    marginTop: 5,
-    marginBottom: 20,
+  fieldSpacing: {
+    marginTop: 12,
   },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    padding: 18,
-    marginBottom: 18,
-    elevation: 3,
-    shadowColor: '#000000',
-    shadowOpacity: 0.08,
-    shadowRadius: 5,
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+  input: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 44,
+    fontSize: 13.5,
+    color: '#0F172A',
   },
-
-  sectionHeader: {
+  textArea: {
+    height: 78,
+    paddingTop: 10,
+  },
+  selectInput: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 20,
+    justifyContent: 'space-between',
   },
-
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
-
-  inputGroup: {
-    marginBottom: 15,
-  },
-
-  label: {
-    fontSize: 14,
+  selectText: {
+    fontSize: 13.5,
     fontWeight: '500',
-    color: '#374151',
-    marginBottom: 8,
+    color: '#0F172A',
   },
-
-  input: {
-    backgroundColor: '#E9EDF3',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    fontSize: 15,
-    color: '#1F2937',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+  placeholderText: {
+    color: '#64748B',
   },
-
-  textArea: {
-    minHeight: 90,
-    textAlignVertical: 'top',
-  },
-
-  inputError: {
-    borderColor: '#DC2626',
-  },
-
-  errorText: {
-    color: '#DC2626',
-    fontSize: 12,
+  dropdownMenu: {
     marginTop: 6,
-  },
-
-  typesContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-
-  typeButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    backgroundColor: '#F3F4F6',
-    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E2E8F0',
+    overflow: 'hidden',
   },
-
-  activeType: {
-    backgroundColor: '#198754',
-    borderColor: '#198754',
+  dropdownItem: {
+    paddingVertical: 11,
+    paddingHorizontal: 14,
   },
-
-  typeText: {
-    color: '#6B7280',
-    fontSize: 14,
+  dropdownItemActive: {
+    backgroundColor: '#ECFDF5',
   },
-
-  activeTypeText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
+  dropdownItemText: {
+    fontSize: 13.5,
+    color: '#334155',
+    fontWeight: '500',
   },
-
-  validateButton: {
+  dropdownItemTextActive: {
+    color: '#16793E',
+    fontWeight: '700',
+  },
+  mapPickerBtn: {
+    marginTop: 10,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  mapPickerBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#16793E',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 18,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  mapBoxPlaceholder: {
+    height: 220,
+    backgroundColor: '#E2E8F0',
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#198754',
-    padding: 16,
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
+  mapPlaceholderTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginTop: 8,
+  },
+  mapPlaceholderSubtitle: {
+    fontSize: 12,
+    color: '#475569',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  modalConfirmBtn: {
+    backgroundColor: '#16793E',
     borderRadius: 12,
-    gap: 10,
-    marginTop: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
   },
-
-  validateText: {
+  modalConfirmText: {
     color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 15,
+    fontSize: 14,
+    fontWeight: '700',
   },
-
 });
