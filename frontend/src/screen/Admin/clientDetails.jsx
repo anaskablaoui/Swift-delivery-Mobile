@@ -1,4 +1,9 @@
-import React, { useEffect, useState } from 'react';
+
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+} from 'react';
 
 import {
   View,
@@ -22,9 +27,12 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 // Composant pour afficher une information
 
@@ -60,6 +68,10 @@ export default function ClientDetails({
   navigation,
 }) {
 
+  const { authData } = useAuth();
+
+  const token = authData?.accessToken;
+
   const id = route?.params?.id;
 
   const [client, setClient] = useState({});
@@ -67,9 +79,9 @@ export default function ClientDetails({
   const [error, setError] = useState('');
   const [imageError, setImageError] = useState(false);
 
-  // Récupérer les informations du client
+  // API : Récupérer les informations du client
 
-  const fetchClient = async () => {
+  const fetchClient = useCallback(async (signal) => {
 
     try {
 
@@ -79,36 +91,107 @@ export default function ClientDetails({
       if (id == null) {
 
         setError('Identifiant du client manquant.');
+
         return;
 
       }
 
-      const response = await api.get(
-        `/clients/${id}`
+      if (!token) {
+
+        setError(
+          'Session absente. Reconnectez-vous.'
+        );
+
+        return;
+
+      }
+
+      const response = await axios.get(
+
+        `${BASE_URL}/clients/${id}`,
+
+        {
+          headers: {
+            accessToken: token,
+          },
+
+          timeout: 15000,
+
+          signal,
+        }
+
       );
 
+      if (signal?.aborted) return;
+
       setClient(response.data);
+
       setImageError(false);
+
+      console.log(
+        'Informations du client récupérées avec succès'
+      );
 
     } catch (err) {
 
-      setError(
-        'Impossible de récupérer les informations du client.'
+      if (signal?.aborted) return;
+
+      console.log(
+        'Erreur ClientDetails :',
+        err.message
       );
+
+      console.log(
+        'Status :',
+        err.response?.status
+      );
+
+      console.log(
+        'Backend :',
+        err.response?.data
+      );
+
+      if (err.response?.status === 401) {
+
+        setError(
+          'Session refusée ou expirée. Reconnectez-vous.'
+        );
+
+      } else if (err.response?.status === 404) {
+
+        setError('Client introuvable.');
+
+      } else {
+
+        setError(
+          'Impossible de récupérer les informations du client.'
+        );
+
+      }
 
     } finally {
 
-      setLoading(false);
+      if (!signal?.aborted) {
+
+        setLoading(false);
+
+      }
 
     }
 
-  };
+  }, [id, token]);
+
+  // Chargement automatique
 
   useEffect(() => {
 
-    fetchClient();
+    const controller = new AbortController();
 
-  }, [id]);
+    fetchClient(controller.signal);
+
+    return () => controller.abort();
+
+  }, [fetchClient]);
 
   return (
 
@@ -156,7 +239,7 @@ export default function ClientDetails({
 
           <TouchableOpacity
             style={styles.retryButton}
-            onPress={fetchClient}
+            onPress={() => fetchClient()}
           >
 
             <RefreshCw size={19} color="#FFFFFF" />
@@ -295,13 +378,6 @@ export default function ClientDetails({
         </ScrollView>
 
       )}
-
-      {/* Menu inférieur */}
-
-      <AdminMenu
-        navigation={navigation}
-        activeScreen="Clients"
-      />
 
     </SafeAreaView>
 

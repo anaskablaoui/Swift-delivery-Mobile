@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 
 import {
@@ -31,9 +32,12 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../Components/AdminHeader';
-import AdminMenu from '../Components/AdminMenu';
 
-import api from '../../services/adminService';
+import axios from 'axios';
+
+import { useAuth } from '../../Context/authContext';
+
+const BASE_URL = 'http://172.20.10.10:3000/api';
 
 const initialValues = {
   nom: '',
@@ -96,7 +100,9 @@ function FormInput({
               ? 'none'
               : 'sentences'
           }
-          autoCorrect={!secure && keyboardType !== 'email-address'}
+          autoCorrect={
+            !secure && keyboardType !== 'email-address'
+          }
         />
 
         {secure && (
@@ -146,8 +152,14 @@ function FormInput({
 
 export default function NewLivreur({ navigation }) {
 
+  const { authData } = useAuth();
+
+  const token = authData?.accessToken;
+
   const [form, setForm] = useState(initialValues);
+
   const [errors, setErrors] = useState({});
+
   const [saving, setSaving] = useState(false);
 
   // Modifier les champs du formulaire
@@ -173,11 +185,15 @@ export default function NewLivreur({ navigation }) {
     const newErrors = {};
 
     if (!form.nom.trim()) {
+
       newErrors.nom = 'Le nom est obligatoire.';
+
     }
 
     if (!form.prenom.trim()) {
+
       newErrors.prenom = 'Le prénom est obligatoire.';
+
     }
 
     if (!form.email.trim()) {
@@ -195,13 +211,17 @@ export default function NewLivreur({ navigation }) {
     }
 
     if (!form.telephone.trim()) {
+
       newErrors.telephone =
         'Le téléphone est obligatoire.';
+
     }
 
     if (!form.password.trim()) {
+
       newErrors.password =
         'Le mot de passe est obligatoire.';
+
     }
 
     if (!form.passwordConfirm) {
@@ -231,11 +251,26 @@ export default function NewLivreur({ navigation }) {
 
   };
 
-  // Ajouter le livreur dans la base de données
+  // API : Ajouter un nouveau livreur
 
   const onSubmit = async () => {
 
     if (saving) return;
+
+    // Vérification du token
+
+    if (!token) {
+
+      Alert.alert(
+        'Session absente',
+        'Veuillez vous reconnecter.'
+      );
+
+      return;
+
+    }
+
+    // Vérification du formulaire
 
     if (!validateForm()) {
 
@@ -253,21 +288,54 @@ export default function NewLivreur({ navigation }) {
       setSaving(true);
 
       const data = {
+
         ...form,
+
         nom: form.nom.trim(),
+
         prenom: form.prenom.trim(),
+
         email: form.email.trim(),
+
         telephone: form.telephone.trim(),
+
       };
 
-      await api.post('/livreurs', data);
+      // Appel direct au backend
+
+      await axios.post(
+
+        `${BASE_URL}/livreurs`,
+
+        data,
+
+        {
+
+          headers: {
+            accessToken: token,
+            'Content-Type': 'application/json',
+          },
+
+          timeout: 15000,
+
+        }
+
+      );
+
+      console.log(
+        'Nouveau livreur ajouté avec succès'
+      );
 
       Alert.alert(
+
         'Succès',
+
         'Le nouveau livreur a été ajouté avec succès.',
+
         [
           {
             text: 'OK',
+
             onPress: () => {
 
               setForm(initialValues);
@@ -276,16 +344,44 @@ export default function NewLivreur({ navigation }) {
 
             },
           },
-        ]
+        ],
+
+        { cancelable: false }
+
       );
 
     } catch (error) {
 
-      Alert.alert(
-        'Erreur',
-        error.response?.data?.message ||
-        "Impossible d'ajouter le livreur."
+      console.log(
+        'Erreur NewLivreur :',
+        error.message
       );
+
+      console.log(
+        'Status :',
+        error.response?.status
+      );
+
+      if (error.response?.status === 401) {
+
+        Alert.alert(
+          'Session expirée',
+          'Veuillez vous reconnecter.'
+        );
+
+      } else {
+
+        Alert.alert(
+
+          'Erreur',
+
+          error.response?.data?.message ||
+          error.response?.data?.error ||
+          "Impossible d'ajouter le livreur."
+
+        );
+
+      }
 
     } finally {
 
@@ -304,9 +400,13 @@ export default function NewLivreur({ navigation }) {
       {/* Bouton Retour */}
 
       <TouchableOpacity
+
         style={styles.backButton}
+
         onPress={() => navigation.goBack()}
+
         disabled={saving}
+
       >
 
         <ArrowLeft size={22} color="#198754" />
@@ -318,18 +418,25 @@ export default function NewLivreur({ navigation }) {
       </TouchableOpacity>
 
       <KeyboardAvoidingView
+
         style={{ flex: 1 }}
+
         behavior={
           Platform.OS === 'ios'
             ? 'padding'
             : undefined
         }
+
       >
 
         <ScrollView
+
           style={styles.content}
+
           showsVerticalScrollIndicator={false}
+
           keyboardShouldPersistTaps="handled"
+
         >
 
           {/* En-tête de la page */}
@@ -447,17 +554,21 @@ export default function NewLivreur({ navigation }) {
                 return (
 
                   <TouchableOpacity
+
                     key={vehicle.value}
+
                     style={[
                       styles.vehicleButton,
                       selected && styles.activeVehicle,
                     ]}
+
                     onPress={() =>
                       updateField(
                         'type_vehicule',
                         vehicle.value
                       )
                     }
+
                   >
 
                     <Icon
@@ -540,12 +651,16 @@ export default function NewLivreur({ navigation }) {
           {/* Bouton Ajouter */}
 
           <TouchableOpacity
+
             style={[
               styles.saveButton,
               saving && { opacity: 0.6 },
             ]}
+
             onPress={onSubmit}
+
             disabled={saving}
+
           >
 
             {saving ? (
@@ -559,9 +674,11 @@ export default function NewLivreur({ navigation }) {
             )}
 
             <Text style={styles.saveText}>
+
               {saving
                 ? 'Création en cours...'
                 : 'Ajouter le livreur'}
+
             </Text>
 
           </TouchableOpacity>
@@ -569,9 +686,13 @@ export default function NewLivreur({ navigation }) {
           {/* Bouton Annuler */}
 
           <TouchableOpacity
+
             style={styles.cancelButton}
+
             onPress={() => navigation.goBack()}
+
             disabled={saving}
+
           >
 
             <Text style={styles.cancelText}>
@@ -586,20 +707,13 @@ export default function NewLivreur({ navigation }) {
 
       </KeyboardAvoidingView>
 
-      {/* Menu inférieur */}
-
-      <AdminMenu
-        navigation={navigation}
-        activeScreen="Livreurs"
-      />
-
     </SafeAreaView>
 
   );
 
 }
 
-// Styles
+// STYLES
 
 const styles = StyleSheet.create({
 
