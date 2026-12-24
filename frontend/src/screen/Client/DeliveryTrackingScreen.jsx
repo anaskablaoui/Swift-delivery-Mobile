@@ -221,7 +221,7 @@ console.log(coordone)
 
             <View style={styles.stepsRow}>
               {suivisEtat.map((step, index) => {
-                const isLast = index === TRACKING_STEPS.length - 1;
+                const isLast = index === suivisEtat.length - 1;
 
                 return (
                   <React.Fragment key={step.key}>
@@ -255,7 +255,7 @@ console.log(coordone)
                       <View
                         style={[
                           styles.connector,
-                          TRACKING_STEPS[index + 1].completed
+                          suivisEtat[index + 1].completed
                             ? styles.connectorActive
                             : styles.connectorInactive,
                         ]}

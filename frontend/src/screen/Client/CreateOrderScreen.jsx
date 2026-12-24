@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -26,6 +26,10 @@ import {
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
 
+import MapView from 'react-native-maps';
+import { coords } from '../../services/LocationService';
+import { adresssToCoords } from '../../services/LocationService';
+
 // Valeurs de l'ENUM type_commande côté backend
 const DELIVERY_TYPES = ['restaurant', 'pharmacie', 'colis', 'courses'];
 
@@ -50,6 +54,7 @@ export default function CreateOrderScreen({ navigation }) {
   // Détails
   const [postalCode, setPostalCode] = useState('');
   const [driverNotes, setDriverNotes] = useState('');
+  const [myLocation, setMyLocation] = useState(null);
 
   // Placeholder modal state until you wire your map API
   const [mapTarget, setMapTarget] = useState(null); // 'pickup' | 'dropoff' | null
@@ -63,36 +68,47 @@ export default function CreateOrderScreen({ navigation }) {
 
   const handleConfirmPlaceholderMap = () => {
     if (mapTarget === 'pickup') {
-      setPickupCoords({ lat: 33.5731, lng: -7.5898 });
-      if (!pickupAddress) {
-        setPickupAddress('Point sélectionné sur la carte (Retrait)');
-      }
+      setPickupCoords(myLocation);
+      fetch(`https://nominatim.openstreetmap.org/reverse?lat=${myLocation.latitude}&lon=${myLocation.longitude}&format=jsonv2&addressdetails=1`)
+        .then((response)=>
+          response.json()
+        ).then((data)=>{
+          setPickupAddress(data.display_name)
+        })
+        .catch((e)=>{
+          console.log('erreur api ',e)
+        })
     } else if (mapTarget === 'dropoff') {
-      setDropoffCoords({ lat: 33.5899, lng: -7.6039 });
-      if (!dropoffAddress) {
-        setDropoffAddress('Point sélectionné sur la carte (Livraison)');
-      }
+      setDropoffCoords(myLocation);
+      fetch(`https://nominatim.openstreetmap.org/reverse?lat=${myLocation.latitude}&lon=${myLocation.longitude}&format=jsonv2&addressdetails=1`)
+        .then((response)=>
+          response.json()
+        ).then((data)=>{
+          setDropoffAddress(data.display_name)
+        })
+        .catch((e)=>{
+          console.log('erreur api ',e)
+        })
     }
     setMapTarget(null);
   };
 
-  const handleSubmit = () => {
-    if (!DELIVERY_TYPES.includes(deliveryType)) {
-      Alert.alert('Type manquant', 'Veuillez sélectionner le type de livraison.');
-      return;
-    }
+  const handleSubmit = async () => {
+    
+    const pickupLocation = pickupCoords ?? await adressToCoords(pickupAddress);
+    const dropoffLocation = dropoffCoords ?? await adressToCoords(dropoffAddress);
 
     const payload = {
     type_commande: deliveryType,
     nom_retrait: pickupContact,
     adresse_retrait: pickupAddress,
-    latitude_retrait: "",
-    longitude_retrait: "",
+    latitude_retrait: pickupLocation.latitude ,
+    longitude_retrait: pickupLocation.longitude ,
     telephone_retrait: pickupPhone,
     nom_livraison: dropoffContact,
     adresse_livraison: dropoffAddress,
-    latitude_livraison: "",
-    longitude_livraison: "",
+    latitude_livraison: dropoffLocation.latitude ,
+    longitude_livraison: dropoffLocation.longitude ,
     telephone_livraison: dropoffPhone,
     instructionSpecial: driverNotes,
     codePostal: postalCode,
@@ -108,6 +124,22 @@ export default function CreateOrderScreen({ navigation }) {
     console.log('Informations validées :', payload);
   };
 
+  // prendre localistion de l'utilisateur 
+  
+  useEffect( ()=>{
+    const getLocation = async ()=>{
+    const loc = await coords();
+
+    if (loc){
+      setMyLocation({
+        latitude: loc.coords.latitude,
+        longitude : loc.coords.longitude
+      })
+    }
+  } 
+  getLocation()
+  },[])
+  
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
@@ -353,14 +385,41 @@ export default function CreateOrderScreen({ navigation }) {
               </TouchableOpacity>
             </View>
 
+           {/* afficher mapView ici */}
             <View style={styles.mapBoxPlaceholder}>
-              <MapPin color="#16793E" size={28} />
-              <Text style={styles.mapPlaceholderTitle}>Zone Carte Interactive</Text>
-              <Text style={styles.mapPlaceholderSubtitle}>
-                Intégrez votre composant carte ici pour sélectionner la position manuellement.
-              </Text>
-            </View>
+           <MapView
+            style= {StyleSheet.absoluteFill}
+            initialRegion={{
+              latitude:myLocation?.latitude,
+              longitude:myLocation?.longitude,
+              latitudeDelta:0.01,
+              longitudeDelta:0.01
+            }}
+            onRegionChangeComplete={(region)=>{
+              setMyLocation({
+                latitude:region.latitude,
+                longitude:region.longitude  
+              })
+            }}
+           >
 
+
+            
+
+           </MapView>
+           <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                marginLeft: -15,
+                marginTop: -30,
+              }}
+            >
+              <MapPin size={30} color="#16793E" />
+            </View>
+            </View>
             <TouchableOpacity
               style={styles.modalConfirmBtn}
               onPress={handleConfirmPlaceholderMap}
