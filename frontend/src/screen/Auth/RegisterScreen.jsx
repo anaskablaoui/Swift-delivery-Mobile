@@ -21,19 +21,43 @@ import {
   Check,
   ArrowRight,
 } from 'lucide-react-native';
+import axios from 'axios';
 
 export default function RegisterScreen({ navigation }) {
   const [role, setRole] = useState('client'); // 'client' ou 'livreur'
-  const [fullName, setFullName] = useState('');
+  const [name, setName] = useState('');
+  const [prenom, setPrenom] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [focusedInput, setFocusedInput] = useState(null);
 
   const handleRegister = () => {
-    console.log('Inscription :', { role, fullName, phone, email, password, acceptTerms });
+    console.log('Inscription :', { role, name,prenom, phone, email, password, acceptTerms });
     // Logique de création de compte ici
+
+    if(acceptTerms )
+      
+    {
+      const data = {
+  nom: name,
+  prenom,
+  telephone: phone,
+  email,
+  password,
+  passwordConfirm: confirmPassword,
+};
+      axios.post ('http://192.168.1.67:3000/api/auth/register',data).then(
+        (response)=>{
+          
+          console.log("register successfully ")
+          navigation.navigate('login')
+        }
+      )
+      .catch((e)=>{console.log('erreur de registrement ',e)})
+    }
   };
 
   return (
@@ -63,7 +87,7 @@ export default function RegisterScreen({ navigation }) {
               </View>
 
               {/* Carte Blanche Principale */}
-              <View style={styles.card}>
+              <ScrollView style={styles.card}>
                 {/* Onglets Connexion / Inscription */}
                 <View style={styles.tabContainer}>
                   <TouchableOpacity
@@ -83,59 +107,13 @@ export default function RegisterScreen({ navigation }) {
                   Quelques infos et c'est parti.
                 </Text>
 
-                {/* Sélecteur de Rôle : Client / Livreur */}
-                <View style={styles.roleContainer}>
-                  <TouchableOpacity
-                    style={[
-                      styles.roleButton,
-                      role === 'client' && styles.roleButtonActive,
-                    ]}
-                    activeOpacity={0.8}
-                    onPress={() => setRole('client')}
-                  >
-                    <Package
-                      color={role === 'client' ? '#16793E' : '#374151'}
-                      size={18}
-                    />
-                    <Text
-                      style={[
-                        styles.roleText,
-                        role === 'client' && styles.roleTextActive,
-                      ]}
-                    >
-                      Client
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.roleButton,
-                      role === 'livreur' && styles.roleButtonActive,
-                    ]}
-                    activeOpacity={0.8}
-                    onPress={() => setRole('livreur')}
-                  >
-                    <Truck
-                      color={role === 'livreur' ? '#16793E' : '#374151'}
-                      size={18}
-                    />
-                    <Text
-                      style={[
-                        styles.roleText,
-                        role === 'livreur' && styles.roleTextActive,
-                      ]}
-                    >
-                      Livreur
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
+                
                 {/* Champ Nom complet */}
-                <Text style={styles.label}>Nom complet</Text>
+                <Text style={styles.label}>Nom </Text>
                 <View
                   style={[
                     styles.inputWrapper,
-                    focusedInput === 'fullName' && styles.inputWrapperFocused,
+                    focusedInput === 'nom' && styles.inputWrapperFocused,
                   ]}
                 >
                   <User color="#6B7280" size={18} style={styles.inputIcon} />
@@ -143,8 +121,28 @@ export default function RegisterScreen({ navigation }) {
                     style={styles.input}
                     placeholder="Marie Dupont"
                     placeholderTextColor="#9CA3AF"
-                    value={fullName}
-                    onChangeText={setFullName}
+                    value={name}
+                    onChangeText={setName}
+                    onFocus={() => setFocusedInput('fullName')}
+                    onBlur={() => setFocusedInput(null)}
+                  />
+                </View>
+
+                {/* Champ Prenom */}
+                <Text style={styles.label}>Prenom</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    focusedInput === 'Prenom' && styles.inputWrapperFocused,
+                  ]}
+                >
+                  <User color="#6B7280" size={18} style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Marie Dupont"
+                    placeholderTextColor="#9CA3AF"
+                    value={prenom}
+                    onChangeText={setPrenom}
                     onFocus={() => setFocusedInput('fullName')}
                     onBlur={() => setFocusedInput(null)}
                   />
@@ -214,6 +212,27 @@ export default function RegisterScreen({ navigation }) {
                   />
                 </View>
 
+                {/* confirm mots de pass*/}
+                <Text style={[styles.label, styles.fieldSpacing]}> Confirmer Mot de passe</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    focusedInput === 'confirmer mots de pass' && styles.inputWrapperFocused,
+                  ]}
+                >
+                  <Lock color="#6B7280" size={18} style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="8 caractères minimum"
+                    placeholderTextColor="#9CA3AF"
+                    secureTextEntry
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    onFocus={() => setFocusedInput('password')}
+                    onBlur={() => setFocusedInput(null)}
+                  />
+                </View>
+
                 {/* Conditions d'utilisation */}
                 <TouchableOpacity
                   style={styles.checkboxRow}
@@ -251,7 +270,7 @@ export default function RegisterScreen({ navigation }) {
                     <Text style={styles.footerLink}>Se connecter</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </ScrollView>
             </ScrollView>
           </KeyboardAvoidingView>
         </SafeAreaView>
