@@ -37,7 +37,7 @@ import axios from 'axios';
 
 import { useAuth } from '../../Context/authContext';
 
-const BASE_URL = 'http://172.20.10.10:3000/api';
+const BASE_URL = 'http://192.168.1.67:3000/api';
 
 const initialValues = {
   nom: '',
