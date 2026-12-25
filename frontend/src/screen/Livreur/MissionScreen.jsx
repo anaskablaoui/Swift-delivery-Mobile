@@ -23,6 +23,7 @@ import DeliveryTruckIcon from '../../Components/DeliveryTruckIcon';
 import DepotPointIcon from '../../Components/DepoPointIcon';
 import PickupPointIcon from '../../Components/PickupPointIcon';
 import { coords } from '../../services/LocationService';
+import { haversineFormula } from '../../services/haversineService';
 
 // Optional: if you have `react-native-maps` installed, uncomment below
 // import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -37,7 +38,7 @@ export default function MissionScreen({ navigation, route }) {
   const {authData} = useAuth();
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [routeMission , setRouteMission] =useState(null);
+  const [routeMission , setRouteMission] =useState([]);
   const [suivisEtat, setSuivisEtat] = useState([]);
   const [myLocation, setMyLocation] = useState(null);
   const [isLocationReady, setIsLocationReady] = useState(false);
@@ -83,6 +84,8 @@ useEffect(() => {
 
 
         // la route a besoin de la position du livreur (req.query côté backend)
+        if(haversineFormula(myLocation,routeMission[1]))
+        {
         return axios.get(`http://192.168.1.67:3000/api/location/mission/${id}`,{
           headers:{accessToken:authData.accessToken},
           params:{ latitude: myLocation.latitude, longitude: myLocation.longitude },
@@ -90,13 +93,16 @@ useEffect(() => {
         .then( (response)=>{
           if(response.data)
           {
-            setRouteMission(response.data);
+            setRouteMission(response.data.routes[0].geometry.coordinates);
             console.log("fetchine the route ")
           }
         }).catch((e)=>{
           console.log('Erreur de chargemetn de route ',e)
           setErrorMessage('impossible de charger la route ');
-        })
+        })}
+        else{
+          setRouteMission(routeMission.slice(1));
+        }
 
       }).catch((e)=>{
         console.error('Erreur lors du chargement des missions :', e);
@@ -124,10 +130,10 @@ useEffect(() => {
   },[isLocationReady, myLocation, id, authData?.accessToken])
   
  
-  const coordone = routeMission?.routes?.[0].geometry?.coordinates?.map(([lng, lat]) => ({
-    latitude: lat,
-    longitude: lng,
-  }));
+  const coordone = routeMission.map(([lng, lat]) => ({
+  latitude: lat,
+  longitude: lng,
+}));
 console.log(coordone)
 
 
