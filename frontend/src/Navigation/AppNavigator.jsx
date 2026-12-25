@@ -1,39 +1,40 @@
 import React from 'react';
 import { useAuth } from '../Context/authContext.jsx';
 
-
 import AuthNavigation from './AuthNavigation';
 import AdminNavigation from './AdminNavigation';
-import ClientNavition from './ClientNavigation';
-import LivreurNavigation from './LivreurNavigation.jsx'
+import ClientNavigation from './ClientNavigation';
+import LivreurNavigation from './LivreurNavigation.jsx';
 
-export default function App() {
+
+export default function AppNavigator() {
 
   const { authData, loading } = useAuth();
 
-  //on attends le  chargemetn de donnes
-  if (loading){
+  // Attendre le chargement des données
+  if (loading) {
     return null;
   }
-  
-  if(!authData){
-    console.log("authData is null");
+
+  // Utilisateur non connecté
+  if (!authData) {
     return <AuthNavigation />;
   }
-  else {
-    switch (authData.user.role) {
 
-      case 'admin':
-        console.log("authData is admin"+ authData.user.id);
-        return <AdminNavigation />;
-      case 'client':
-        console.log("authData is client"+ authData.accessToken);
-        return <ClientNavition />;
-      case 'livreur':
-        console.log("authData is livreur");
-    return <LivreurNavigation />;
-      default:
-        return <AuthNavigation />;
-    }
+  // Navigation selon le rôle
+  switch (authData.user?.role) {
+
+    case 'admin':
+      return <AdminNavigation />;
+
+    case 'client':
+      return <ClientNavigation />;
+
+    case 'livreur':
+      return <LivreurNavigation />;
+
+    default:
+      return <AuthNavigation />;
+
   }
 }
