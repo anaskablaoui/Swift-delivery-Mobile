@@ -36,7 +36,7 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 
-import AdminHeader from '../Components/AdminHeader';
+import AdminHeader from '../../Components/AdminHeader';
 
 import axios from 'axios';
 

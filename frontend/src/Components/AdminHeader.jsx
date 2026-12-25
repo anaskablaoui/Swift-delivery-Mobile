@@ -10,7 +10,7 @@ import {
 
 import { LogOut } from 'lucide-react-native';
 
-import { useAuth } from '../../Context/authContext.jsx';
+import { useAuth } from '../Context/authContext.jsx';
 
 export default function AdminHeader({
   title = 'Dashboard',

@@ -26,7 +26,7 @@ import {
 
 import MapView, { Marker } from 'react-native-maps';
 
-import AdminHeader from '../Components/AdminHeader';
+import AdminHeader from '../../Components/AdminHeader';
 
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';

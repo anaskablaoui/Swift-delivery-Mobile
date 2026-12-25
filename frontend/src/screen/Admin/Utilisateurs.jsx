@@ -34,7 +34,7 @@ import {
 
 import axios from 'axios';
 
-import AdminHeader from '../Components/AdminHeader';
+import AdminHeader from '../../Components/AdminHeader';
 
 import { useAuth } from '../../Context/authContext';
 
