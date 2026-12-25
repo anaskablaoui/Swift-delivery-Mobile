@@ -32,7 +32,6 @@ export default function ProfileScreen({ navigation }) {
 
   const  {authData, logout} = useAuth()
 
-
   // États pour le changement de mot de passe
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -87,7 +86,6 @@ export default function ProfileScreen({ navigation }) {
         alert('Informations personnelles mises à jour !');
         DevSettings.reload();
       })
-
     
   };
 
