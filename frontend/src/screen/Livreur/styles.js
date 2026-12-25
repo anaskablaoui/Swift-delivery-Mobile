@@ -243,6 +243,36 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     marginBottom: 16,
   },
+  segmentContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 4,
+    marginBottom: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: '#16793E',
+  },
+  segmentText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  segmentTextActive: {
+    color: '#FFFFFF',
+  },
 });
 
 export default styles;

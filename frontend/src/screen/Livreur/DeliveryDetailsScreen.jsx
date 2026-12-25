@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, RefreshControl,TouchableOpacity } from 'react-native';
 import { FileText } from 'lucide-react-native';
 import ContactCard from '../../Components/Livreur/ContactCard';
 import DeliveryInfoCard from '../../Components/Livreur/DeliveryInfoCard';
@@ -74,6 +74,32 @@ export default function DeliveryDetailsScreen({ route, navigation }) {
         <ErrorMessage message={error} onRetry={refresh} />
         {loading && !order ? <LoadingIndicator /> : order ? (
           <>
+          {/* Segmented Switcher: Information / Suivre (Active) */}
+        <View style={styles.segmentContainer}>
+                    <TouchableOpacity
+                      style={[styles.segmentBtn, styles.segmentBtnActive]}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={[styles.segmentText, styles.segmentTextActive]}>
+                        Information
+                      </Text>
+                    </TouchableOpacity>
+        
+                    <TouchableOpacity
+                      style={styles.segmentBtn}
+                      activeOpacity={0.85}
+                      onPress={() =>
+                        navigation?.replace('Mission', {
+                          id: order?.id,
+                          title: `Commande #${order?.id}`,
+                          status: order?.Statut,
+                        })
+                      }
+                    >
+                      <Text style={styles.segmentText}>Suivre</Text>
+                    </TouchableOpacity>
+                  </View>
+
             <DeliveryInfoCard order={order} />
             <ContactCard title="Point de retrait"
               name={order.nom_retrait}

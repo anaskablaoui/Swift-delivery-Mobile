@@ -37,9 +37,8 @@ export default function LoginScreen({ navigation }) {
   const handleLogin = () => {
     const data = { email, password }
 
-
-    console.log('API URL :', API_URL);
-    axios.post(`${API_URL}/auth/login`, data).then(async (response)=>{
+    console.log('Connexion :', data);
+    axios.post(`${API_URL}/auth/login`,data).then(async (response)=>{
 
       console.log('Réponse du serveur :', response.data);
       await login(response.data)

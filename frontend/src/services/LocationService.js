@@ -1,18 +1,24 @@
 import * as gps from 'expo-location'
 
-export const  coords = async ()=>{
+export const  coords = async (callback)=>{
     const {status} = await gps.requestForegroundPermissionsAsync();
     if(status != 'granted')
     {
         console.log("l'utilisateur n'a pas donne l'acces")
         return null;
     }
-    const location = await gps.getCurrentPositionAsync({
-        accuracy: gps.Accuracy.Highest
-    })
+    const subscription = await gps.watchPositionAsync({
+        accuracy: gps.Accuracy.Highest,
+        distanceInterval: 10,
+
+    },
+  (location)=>{
+    console.log(location);
+    callback(location)
+  })
     console.log(location)
 
-    return location
+    return subscription;
 }
 
 export const adressToCoords = async (address) => {
