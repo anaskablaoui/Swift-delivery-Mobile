@@ -31,7 +31,7 @@ import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
 
-const BASE_URL = 'http://172.20.10.10:3000/api';
+import API_URL from '../../services/apiConfig';
 
 const TYPES = [
   { value: 'restaurant', label: 'Restaurant' },
@@ -149,9 +149,9 @@ function LocationModal({
         'Attention',
         'Sélectionnez un point sur la carte.'
       );
-
       return;
     }
+
 
     if (!address.trim()) {
 
@@ -328,7 +328,7 @@ export default function OrderDetails({
       }
 
       const response = await axios.get(
-        `${BASE_URL}/commandes/${id}`,
+        `${API_URL}/commandes/${id}`,
         {
           headers: {
             accessToken: token,
@@ -484,7 +484,7 @@ export default function OrderDetails({
       };
 
       const response = await axios.patch(
-        `${BASE_URL}/commandes/${id}/assigner`,
+        `${API_URL}/commandes/${id}/assigner`,
         data,
         {
           headers: {

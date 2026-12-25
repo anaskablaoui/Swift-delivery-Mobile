@@ -35,7 +35,7 @@ module.exports = (sequelize,DataTypes)=>
         Livreur.belongsTo(models.codePostal,{
             foreignKey:{
                 name:'geoOcpation',
-                allowNull:false,
+                allowNull:true,
             },
             as : 'codePostal'
         })

@@ -36,9 +36,7 @@ import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 
 import { useAuth } from '../../Context/authContext';
-
-const BASE_URL = 'http://172.20.10.10:3000/api';
-
+import API_URL from '../../services/apiConfig';
 // Composant pour les champs de tarification
 
 function PriceInput({
@@ -150,10 +148,9 @@ export default function Settings({ navigation }) {
 
       const response = await axios.get(
 
-        `${BASE_URL}/settings`,
+        `${API_URL}/settings`,
 
         {
-
           headers: {
             accessToken: token,
           },
@@ -161,7 +158,6 @@ export default function Settings({ navigation }) {
           timeout: 15000,
 
           signal,
-
         }
 
       );
@@ -170,8 +166,11 @@ export default function Settings({ navigation }) {
 
       const data = response.data;
 
-      if (!data || typeof data !== 'object' ||
-          Array.isArray(data)) {
+      if (
+        !data ||
+        typeof data !== 'object' ||
+        Array.isArray(data)
+      ) {
 
         throw new Error(
           'Format de réponse inattendu.'
@@ -249,7 +248,7 @@ export default function Settings({ navigation }) {
 
   }, [token]);
 
-  // Chargement automatique
+  // Chargement automatique des paramètres
 
   useEffect(() => {
 
@@ -293,6 +292,8 @@ export default function Settings({ navigation }) {
 
     const newErrors = {};
 
+    // Vérification du tarif de base
+
     if (!setting.prixbase.trim()) {
 
       newErrors.prixbase =
@@ -313,6 +314,8 @@ export default function Settings({ navigation }) {
 
     }
 
+    // Vérification du tarif par kilomètre
+
     if (!setting.tarifKm.trim()) {
 
       newErrors.tarifKm =
@@ -332,6 +335,8 @@ export default function Settings({ navigation }) {
         'Le tarif doit être positif.';
 
     }
+
+    // Vérification des frais du livreur
 
     if (
 
@@ -408,19 +413,17 @@ export default function Settings({ navigation }) {
 
       await axios.put(
 
-        `${BASE_URL}/settings`,
+        `${API_URL}/settings`,
 
         data,
 
         {
-
           headers: {
             accessToken: token,
             'Content-Type': 'application/json',
           },
 
           timeout: 15000,
-
         }
 
       );
@@ -428,6 +431,8 @@ export default function Settings({ navigation }) {
       console.log(
         'Paramètres enregistrés avec succès'
       );
+
+      // Actualiser les paramètres après modification
 
       const refreshed = await fetchSettings();
 
@@ -613,7 +618,10 @@ export default function Settings({ navigation }) {
 
               <View style={styles.sectionHeader}>
 
-                <Wallet size={24} color="#198754" />
+                <Wallet
+                  size={24}
+                  color="#198754"
+                />
 
                 <Text style={styles.sectionTitle}>
                   Tarification des livraisons
@@ -624,15 +632,23 @@ export default function Settings({ navigation }) {
               {/* Tarif de base */}
 
               <PriceInput
+
                 label="Tarif de base"
+
                 description="Montant de base d’une livraison."
+
                 value={setting.prixbase}
+
                 onChangeText={value =>
                   updateField('prixbase', value)
                 }
+
                 icon={Wallet}
+
                 error={errors.prixbase}
+
                 disabled={saving}
+
               />
 
               <View style={styles.separator} />
@@ -640,15 +656,23 @@ export default function Settings({ navigation }) {
               {/* Tarif par kilomètre */}
 
               <PriceInput
+
                 label="Tarif par kilomètre"
+
                 description="Montant appliqué par kilomètre."
+
                 value={setting.tarifKm}
+
                 onChangeText={value =>
                   updateField('tarifKm', value)
                 }
+
                 icon={Route}
+
                 error={errors.tarifKm}
+
                 disabled={saving}
+
               />
 
               <View style={styles.separator} />
@@ -656,15 +680,23 @@ export default function Settings({ navigation }) {
               {/* Frais du livreur */}
 
               <PriceInput
+
                 label="Frais du livreur"
+
                 description="Montant configuré pour le livreur."
+
                 value={setting.fraisLivreur}
+
                 onChangeText={value =>
                   updateField('fraisLivreur', value)
                 }
+
                 icon={Truck}
+
                 error={errors.fraisLivreur}
+
                 disabled={saving}
+
               />
 
             </View>
@@ -673,7 +705,10 @@ export default function Settings({ navigation }) {
 
             <View style={styles.infoCard}>
 
-              <Info size={23} color="#198754" />
+              <Info
+                size={23}
+                color="#198754"
+              />
 
               <Text style={styles.infoText}>
                 Vérifiez les montants avant
@@ -700,11 +735,16 @@ export default function Settings({ navigation }) {
 
               {saving ? (
 
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator
+                  color="#FFFFFF"
+                />
 
               ) : (
 
-                <Save size={22} color="#FFFFFF" />
+                <Save
+                  size={22}
+                  color="#FFFFFF"
+                />
 
               )}
 

@@ -27,13 +27,14 @@ import {
 import axios from 'axios';
 
 import { useAuth } from '../../Context/authContext';
-
-const BASE_URL = 'http://172.20.10.10:3000/api';
+import API_URL from '../../services/apiConfig';
 
 // Carte statistique
 
 function StatCard({ title, value, icon, color }) {
+
   return (
+
     <View style={styles.statCard}>
 
       <View style={styles.statTop}>
@@ -60,7 +61,9 @@ function StatCard({ title, value, icon, color }) {
       </Text>
 
     </View>
+
   );
+
 }
 
 // Page Dashboard
@@ -83,7 +86,9 @@ export default function DashboardScreen() {
   });
 
   const [loading, setLoading] = useState(true);
+
   const [refreshing, setRefreshing] = useState(false);
+
   const [error, setError] = useState('');
 
   // Déconnexion
@@ -91,15 +96,20 @@ export default function DashboardScreen() {
   const handleLogout = () => {
 
     Alert.alert(
+
       'Déconnexion',
+
       'Voulez-vous vraiment vous déconnecter ?',
+
       [
         {
           text: 'Annuler',
           style: 'cancel',
         },
+
         {
           text: 'Déconnexion',
+
           style: 'destructive',
 
           onPress: async () => {
@@ -118,21 +128,29 @@ export default function DashboardScreen() {
             }
 
           },
+
         },
+
       ]
+
     );
 
   };
 
-  // Récupération des données depuis le backend
+  // API : Récupération des données
 
   const fetchDashboard = useCallback(
+
     async (isRefresh = false) => {
 
       if (isRefresh) {
+
         setRefreshing(true);
+
       } else {
+
         setLoading(true);
+
       }
 
       setError('');
@@ -146,29 +164,40 @@ export default function DashboardScreen() {
           );
 
           return;
+
         }
+
+        // Récupération des statistiques et des gains
 
         const [statsResponse, gainsResponse] =
           await Promise.all([
 
             axios.get(
-              `${BASE_URL}/stats/dashboard`,
+
+              `${API_URL}/stats/dashboard`,
+
               {
                 headers: {
                   accessToken: token,
                 },
+
                 timeout: 15000,
               }
+
             ),
 
             axios.get(
-              `${BASE_URL}/stats/gains-par-mois`,
+
+              `${API_URL}/stats/gains-par-mois`,
+
               {
                 headers: {
                   accessToken: token,
                 },
+
                 timeout: 15000,
               }
+
             ),
 
           ]);
@@ -228,9 +257,13 @@ export default function DashboardScreen() {
         } else {
 
           setError(
+
             err.response?.data?.message ||
+
             err.response?.data?.error ||
+
             'Impossible de récupérer les données.'
+
           );
 
         }
@@ -238,14 +271,18 @@ export default function DashboardScreen() {
       } finally {
 
         setLoading(false);
+
         setRefreshing(false);
 
       }
 
-    }, [token]
+    },
+
+    [token]
+
   );
 
-  // Chargement automatique
+  // Chargement automatique des données
 
   useEffect(() => {
 
@@ -265,7 +302,9 @@ export default function DashboardScreen() {
   // Valeur maximale du graphique
 
   const numericData = chartData.data.map(
+
     value => Number(value) || 0
+
   );
 
   const maxValue = Math.max(...numericData, 1);
@@ -300,10 +339,15 @@ export default function DashboardScreen() {
           {/* Bouton actualiser */}
 
           <TouchableOpacity
+
             style={styles.refreshButton}
+
             onPress={() => fetchDashboard(true)}
+
             disabled={refreshing || loading}
+
             accessibilityLabel="Actualiser"
+
           >
 
             {refreshing ? (
@@ -327,9 +371,13 @@ export default function DashboardScreen() {
           {/* Bouton déconnexion */}
 
           <TouchableOpacity
+
             style={styles.logoutButton}
+
             onPress={handleLogout}
+
             accessibilityLabel="Déconnexion"
+
           >
 
             <LogOut
@@ -369,10 +417,15 @@ export default function DashboardScreen() {
           refreshControl={
 
             <RefreshControl
+
               refreshing={refreshing}
+
               onRefresh={() => fetchDashboard(true)}
+
               colors={['#16A34A']}
+
               tintColor="#16A34A"
+
             />
 
           }
@@ -412,24 +465,39 @@ export default function DashboardScreen() {
           <View style={styles.statsContainer}>
 
             <StatCard
+
               title="Total clients"
+
               value={formatNumber(stats.totalClient)}
+
               icon="👥"
+
               color="#2563EB"
+
             />
 
             <StatCard
+
               title="Total livreurs"
+
               value={formatNumber(stats.totalLivreur)}
+
               icon="🛵"
+
               color="#EA580C"
+
             />
 
             <StatCard
+
               title="Total gains"
+
               value={`${formatNumber(stats.totalGains)} DHS`}
+
               icon="💰"
+
               color="#16A34A"
+
             />
 
           </View>
@@ -456,18 +524,24 @@ export default function DashboardScreen() {
                     Number(chartData.data[index]) || 0;
 
                   const barWidth = Math.max(
+
                     0,
+
                     Math.min(
                       100,
                       (amount / maxValue) * 100
                     )
+
                   );
 
                   return (
 
                     <View
+
                       key={`${month}-${index}`}
+
                       style={styles.chartRow}
+
                     >
 
                       <Text style={styles.monthLabel}>
@@ -477,12 +551,14 @@ export default function DashboardScreen() {
                       <View style={styles.barBackground}>
 
                         <View
+
                           style={[
                             styles.bar,
                             {
                               width: `${barWidth}%`,
                             },
                           ]}
+
                         />
 
                       </View>
@@ -522,6 +598,7 @@ export default function DashboardScreen() {
     </SafeAreaView>
 
   );
+
 }
 
 // STYLES

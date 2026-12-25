@@ -1,16 +1,8 @@
 
-import React, {
-  useEffect,
-  useState,
-  useCallback,
-} from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
-  View,
-  Text,
-  Image,
-  ScrollView,
-  TouchableOpacity,
+  View, Text, Image, ScrollView, TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
@@ -31,15 +23,14 @@ import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 
 import { useAuth } from '../../Context/authContext';
+import API_URL from '../../services/apiConfig';
 
-const BASE_URL = 'http://172.20.10.10:3000/api';
+
 
 // Composant pour afficher une information
 
 function InfoField({ label, value, icon: Icon }) {
-
   return (
-
     <View style={styles.fieldContainer}>
 
       <Text style={styles.label}>
@@ -57,16 +48,12 @@ function InfoField({ label, value, icon: Icon }) {
       </View>
 
     </View>
-
   );
 }
 
 // Page principale
 
-export default function ClientDetails({
-  route,
-  navigation,
-}) {
+export default function ClientDetails({ route, navigation }) {
 
   const { authData } = useAuth();
 
@@ -78,120 +65,109 @@ export default function ClientDetails({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [imageError, setImageError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
-  // API : Récupérer les informations du client
-
-  const fetchClient = useCallback(async (signal) => {
-
-    try {
-
-      setLoading(true);
-      setError('');
-
-      if (id == null) {
-
-        setError('Identifiant du client manquant.');
-
-        return;
-
-      }
-
-      if (!token) {
-
-        setError(
-          'Session absente. Reconnectez-vous.'
-        );
-
-        return;
-
-      }
-
-      const response = await axios.get(
-
-        `${BASE_URL}/clients/${id}`,
-
-        {
-          headers: {
-            accessToken: token,
-          },
-
-          timeout: 15000,
-
-          signal,
-        }
-
-      );
-
-      if (signal?.aborted) return;
-
-      setClient(response.data);
-
-      setImageError(false);
-
-      console.log(
-        'Informations du client récupérées avec succès'
-      );
-
-    } catch (err) {
-
-      if (signal?.aborted) return;
-
-      console.log(
-        'Erreur ClientDetails :',
-        err.message
-      );
-
-      console.log(
-        'Status :',
-        err.response?.status
-      );
-
-      console.log(
-        'Backend :',
-        err.response?.data
-      );
-
-      if (err.response?.status === 401) {
-
-        setError(
-          'Session refusée ou expirée. Reconnectez-vous.'
-        );
-
-      } else if (err.response?.status === 404) {
-
-        setError('Client introuvable.');
-
-      } else {
-
-        setError(
-          'Impossible de récupérer les informations du client.'
-        );
-
-      }
-
-    } finally {
-
-      if (!signal?.aborted) {
-
-        setLoading(false);
-
-      }
-
-    }
-
-  }, [id, token]);
-
-  // Chargement automatique
+  // Récupération des informations du client
 
   useEffect(() => {
 
     const controller = new AbortController();
 
-    fetchClient(controller.signal);
+    const fetchClient = async () => {
+
+      try {
+
+        setLoading(true);
+        setError('');
+
+        if (id == null) {
+          setError('Identifiant du client manquant.');
+          return;
+        }
+
+        if (!token) {
+          setError('Session absente. Reconnectez-vous.');
+          return;
+        }
+
+        const response = await axios.get(
+          `${API_URL}/clients/${id}`,
+          {
+            headers: {
+              accessToken: token,
+            },
+
+            timeout: 15000,
+
+            signal: controller.signal,
+          }
+        );
+
+        if (controller.signal.aborted) return;
+
+        if (
+          !response.data ||
+          typeof response.data !== 'object' ||
+          Array.isArray(response.data)
+        ) {
+          throw new Error('Format de réponse inattendu.');
+        }
+
+        setClient(response.data);
+
+        setImageError(false);
+
+        console.log(
+          'Informations du client récupérées avec succès'
+        );
+
+      } catch (err) {
+
+        if (controller.signal.aborted) return;
+
+        console.log(
+          'Erreur ClientDetails :',
+          err.message
+        );
+
+        console.log(
+          'Status :',
+          err.response?.status
+        );
+
+        if (err.response?.status === 401) {
+
+          setError(
+            'Session refusée ou expirée. Reconnectez-vous.'
+          );
+
+        } else if (err.response?.status === 404) {
+
+          setError('Client introuvable.');
+
+        } else {
+
+          setError(
+            'Impossible de récupérer les informations du client.'
+          );
+
+        }
+
+      } finally {
+
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+
+      }
+
+    };
+
+    fetchClient();
 
     return () => controller.abort();
 
-  }, [fetchClient]);
+  }, [id, token, retry]);
 
   return (
 
@@ -214,6 +190,8 @@ export default function ClientDetails({
 
       </TouchableOpacity>
 
+      {/* Chargement */}
+
       {loading ? (
 
         <View style={styles.center}>
@@ -231,6 +209,8 @@ export default function ClientDetails({
 
       ) : error ? (
 
+        /* Gestion des erreurs */
+
         <View style={styles.center}>
 
           <Text style={styles.errorText}>
@@ -239,7 +219,7 @@ export default function ClientDetails({
 
           <TouchableOpacity
             style={styles.retryButton}
-            onPress={() => fetchClient()}
+            onPress={() => setRetry(previous => previous + 1)}
           >
 
             <RefreshCw size={19} color="#FFFFFF" />

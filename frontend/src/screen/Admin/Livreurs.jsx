@@ -1,9 +1,5 @@
 
-import React, {
-  useEffect,
-  useState,
-  useCallback,
-} from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
   View,
@@ -37,12 +33,11 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../../Components/AdminHeader';
-
 import axios from 'axios';
-
 import { useAuth } from '../../Context/authContext';
+import API_URL from '../../services/apiConfig';
 
-const BASE_URL = 'http://192.168.1.67:3000/api';
+
 
 const ITEMS_PER_PAGE = 10;
 
@@ -86,6 +81,7 @@ function InfoRow({ icon: Icon, label, value }) {
     </View>
 
   );
+
 }
 
 // Page principale
@@ -110,116 +106,11 @@ export default function Livreurs({ navigation }) {
 
   const [deletingId, setDeletingId] = useState(null);
 
+  const [retry, setRetry] = useState(0);
+
   const isFocused = useIsFocused();
 
-  // API : Récupérer les livreurs
-
-  const fetchLivreurs = useCallback(async (signal) => {
-
-    try {
-
-      setLoading(true);
-
-      setError('');
-
-      if (!token) {
-
-        setError(
-          'Session absente. Reconnectez-vous.'
-        );
-
-        return;
-
-      }
-
-      const response = await axios.get(
-
-        `${BASE_URL}/livreurs`,
-
-        {
-
-          headers: {
-            accessToken: token,
-          },
-
-          params: {
-            search: searchTerm,
-            status: statusFilter,
-          },
-
-          timeout: 15000,
-
-          signal,
-
-        }
-
-      );
-
-      if (signal?.aborted) return;
-
-      if (!Array.isArray(response.data)) {
-
-        throw new Error(
-          'Format de réponse inattendu.'
-        );
-
-      }
-
-      setListOfLivreurs(response.data);
-
-      setCurrentPage(1);
-
-      console.log(
-        'Livreurs récupérés :',
-        response.data.length
-      );
-
-    } catch (err) {
-
-      if (signal?.aborted) return;
-
-      console.log(
-        'Erreur Livreurs :',
-        err.message
-      );
-
-      console.log(
-        'Status :',
-        err.response?.status
-      );
-
-      console.log(
-        'Backend :',
-        err.response?.data
-      );
-
-      if (err.response?.status === 401) {
-
-        setError(
-          'Session refusée ou expirée. Reconnectez-vous.'
-        );
-
-      } else {
-
-        setError(
-          'Impossible de récupérer les livreurs.'
-        );
-
-      }
-
-    } finally {
-
-      if (!signal?.aborted) {
-
-        setLoading(false);
-
-      }
-
-    }
-
-  }, [searchTerm, statusFilter, token]);
-
-  // Recherche et actualisation de la liste
+  // API GET : Récupérer les livreurs
 
   useEffect(() => {
 
@@ -227,11 +118,108 @@ export default function Livreurs({ navigation }) {
 
     const controller = new AbortController();
 
-    const timer = setTimeout(() => {
+    const fetchLivreurs = async () => {
 
-      fetchLivreurs(controller.signal);
+      try {
 
-    }, 500);
+        setLoading(true);
+        setError('');
+
+        if (!token) {
+
+          setError(
+            'Session absente. Reconnectez-vous.'
+          );
+
+          return;
+
+        }
+
+        const response = await axios.get(
+
+          `${API_URL}/livreurs`,
+
+          {
+
+            headers: {
+              accessToken: token,
+            },
+
+            params: {
+              search: searchTerm,
+              status: statusFilter,
+            },
+
+            timeout: 15000,
+
+            signal: controller.signal,
+
+          }
+
+        );
+
+        if (controller.signal.aborted) return;
+
+        if (!Array.isArray(response.data)) {
+
+          throw new Error(
+            'Format de réponse inattendu.'
+          );
+
+        }
+
+        setListOfLivreurs(response.data);
+
+        setCurrentPage(1);
+
+        console.log(
+          'Livreurs récupérés :',
+          response.data.length
+        );
+
+      } catch (err) {
+
+        if (controller.signal.aborted) return;
+
+        console.log(
+          'Erreur Livreurs :',
+          err.message
+        );
+
+        console.log(
+          'Status :',
+          err.response?.status
+        );
+
+        if (err.response?.status === 401) {
+
+          setError(
+            'Session refusée ou expirée. Reconnectez-vous.'
+          );
+
+        } else {
+
+          setError(
+            'Impossible de récupérer les livreurs.'
+          );
+
+        }
+
+      } finally {
+
+        if (!controller.signal.aborted) {
+
+          setLoading(false);
+
+        }
+
+      }
+
+    };
+
+    // Recherche avec un délai de 500 ms
+
+    const timer = setTimeout(fetchLivreurs, 500);
 
     return () => {
 
@@ -241,9 +229,15 @@ export default function Livreurs({ navigation }) {
 
     };
 
-  }, [fetchLivreurs, isFocused]);
+  }, [
+    searchTerm,
+    statusFilter,
+    token,
+    isFocused,
+    retry,
+  ]);
 
-  // API : Supprimer un livreur
+  // API DELETE : Supprimer un livreur
 
   const deleting = (id) => {
 
@@ -267,13 +261,16 @@ export default function Livreurs({ navigation }) {
       'Voulez-vous vraiment supprimer ce livreur ?',
 
       [
+
         {
           text: 'Annuler',
           style: 'cancel',
         },
 
         {
+
           text: 'Supprimer',
+
           style: 'destructive',
 
           onPress: async () => {
@@ -284,7 +281,7 @@ export default function Livreurs({ navigation }) {
 
               await axios.delete(
 
-                `${BASE_URL}/livreurs/${id}`,
+                `${API_URL}/livreurs/${id}`,
 
                 {
 
@@ -298,7 +295,9 @@ export default function Livreurs({ navigation }) {
 
               );
 
-              await fetchLivreurs();
+              // Actualiser la liste après suppression
+
+              setRetry(previous => previous + 1);
 
               Alert.alert(
                 'Succès',
@@ -317,11 +316,6 @@ export default function Livreurs({ navigation }) {
                 err.response?.status
               );
 
-              console.log(
-                'Backend :',
-                err.response?.data
-              );
-
               if (err.response?.status === 401) {
 
                 Alert.alert(
@@ -332,10 +326,13 @@ export default function Livreurs({ navigation }) {
               } else {
 
                 Alert.alert(
+
                   'Erreur',
+
                   err.response?.data?.message ||
                   err.response?.data?.error ||
                   'Impossible de supprimer le livreur.'
+
                 );
 
               }
@@ -347,7 +344,9 @@ export default function Livreurs({ navigation }) {
             }
 
           },
+
         },
+
       ]
 
     );
@@ -436,7 +435,9 @@ export default function Livreurs({ navigation }) {
                 { color: statusColor },
               ]}
             >
+
               {getStatusLabel(livreur.statut)}
+
             </Text>
 
           </View>
@@ -652,7 +653,9 @@ export default function Livreurs({ navigation }) {
                       styles.activeFilterText,
                   ]}
                 >
+
                   {item.label}
+
                 </Text>
 
               </TouchableOpacity>
@@ -690,7 +693,9 @@ export default function Livreurs({ navigation }) {
 
             <TouchableOpacity
               style={styles.addButton}
-              onPress={() => fetchLivreurs()}
+              onPress={() =>
+                setRetry(previous => previous + 1)
+              }
             >
 
               <Text style={styles.addText}>
