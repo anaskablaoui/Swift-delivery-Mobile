@@ -1,8 +1,5 @@
-import React, {
-  useEffect,
-  useState,
-  useCallback,
-} from 'react';
+
+import React, { useEffect, useState } from 'react';
 
 import {
   View,
@@ -17,6 +14,8 @@ import {
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useIsFocused } from '@react-navigation/native';
 
 import {
   Search,
@@ -37,7 +36,7 @@ import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
 
-const BASE_URL = 'http://172.20.10.10:3000/api';
+import API_URL from '../../services/apiConfig';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -63,130 +62,168 @@ const STATUS_COLORS = {
 export default function Orders({ navigation }) {
 
   const { authData } = useAuth();
+
   const token = authData?.accessToken;
 
   const [search, setSearch] = useState('');
+
   const [status, setStatus] = useState('');
+
   const [listOfOrders, setListOfOrders] = useState([]);
+
   const [currentPage, setCurrentPage] = useState(1);
+
   const [loading, setLoading] = useState(true);
+
   const [error, setError] = useState('');
 
-  // API : Récupérer les commandes
+  const [retry, setRetry] = useState(0);
 
-  const fetchOrders = useCallback(async (signal) => {
+  const isFocused = useIsFocused();
 
-    try {
-
-      setLoading(true);
-      setError('');
-
-      if (!token) {
-        setError('Session absente. Reconnectez-vous.');
-        return;
-      }
-
-      const response = await axios.get(
-        `${BASE_URL}/commandes`,
-        {
-          headers: {
-            accessToken: token,
-          },
-          params: {
-            client: search,
-            status: status,
-          },
-          timeout: 15000,
-          signal,
-        }
-      );
-
-      if (signal?.aborted) return;
-
-      if (!Array.isArray(response.data)) {
-        throw new Error('Format de réponse inattendu');
-      }
-
-      setListOfOrders(response.data);
-      setCurrentPage(1);
-
-      console.log(
-        'Commandes récupérées :',
-        response.data.length
-      );
-
-    } catch (err) {
-
-      if (signal?.aborted) return;
-
-      console.log('Erreur commandes :', err.message);
-      console.log('Status :', err.response?.status);
-      console.log('Backend :', err.response?.data);
-
-      if (err.response?.status === 401) {
-        setError(
-          'Session refusée ou expirée. Reconnectez-vous.'
-        );
-      } else {
-        setError(
-          'Impossible de charger les commandes.'
-        );
-      }
-
-    } finally {
-
-      if (!signal?.aborted) {
-        setLoading(false);
-      }
-
-    }
-
-  }, [search, status, token]);
-
-  // Chargement automatique des commandes
+  // API GET : Récupérer les commandes
 
   useEffect(() => {
+
+    if (!isFocused) return;
 
     const controller = new AbortController();
 
-    const timer = setTimeout(() => {
-      fetchOrders(controller.signal);
-    }, 500);
+    const fetchOrders = async () => {
 
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
+      try {
+
+        setLoading(true);
+
+        setError('');
+
+        if (!token) {
+
+          setError(
+            'Session absente. Reconnectez-vous.'
+          );
+
+          return;
+
+        }
+
+        const response = await axios.get(
+
+          `${API_URL}/commandes`,
+
+          {
+
+            headers: {
+              accessToken: token,
+            },
+
+            params: {
+              client: search,
+              status: status,
+            },
+
+            timeout: 15000,
+
+            signal: controller.signal,
+
+          }
+
+        );
+
+        if (controller.signal.aborted) return;
+
+        if (!Array.isArray(response.data)) {
+
+          throw new Error(
+            'Format de réponse inattendu'
+          );
+
+        }
+
+        setListOfOrders(response.data);
+
+        setCurrentPage(1);
+
+        console.log(
+          'Commandes récupérées :',
+          response.data.length
+        );
+
+      } catch (err) {
+
+        if (controller.signal.aborted) return;
+
+        console.log(
+          'Erreur commandes :',
+          err.message
+        );
+
+        console.log(
+          'Status :',
+          err.response?.status
+        );
+
+        if (err.response?.status === 401) {
+
+          setError(
+            'Session refusée ou expirée. Reconnectez-vous.'
+          );
+
+        } else {
+
+          setError(
+            'Impossible de charger les commandes.'
+          );
+
+        }
+
+      } finally {
+
+        if (!controller.signal.aborted) {
+
+          setLoading(false);
+
+        }
+
+      }
+
     };
 
-  }, [fetchOrders]);
+    // Recherche avec un délai de 500 ms
 
-  // Actualisation au retour sur la page
+    const timer = setTimeout(fetchOrders, 500);
 
-  useEffect(() => {
+    return () => {
 
-    const unsubscribe = navigation?.addListener(
-      'focus',
-      () => fetchOrders()
-    );
+      clearTimeout(timer);
 
-    return unsubscribe;
+      controller.abort();
 
-  }, [navigation, fetchOrders]);
+    };
 
-  // API : Supprimer une commande
+  }, [search, status, token, isFocused, retry]);
+
+  // API DELETE : Supprimer une commande
 
   const deleting = (id) => {
 
     Alert.alert(
+
       'Supprimer la commande',
+
       `Voulez-vous supprimer la commande #${id} ?`,
+
       [
+
         {
           text: 'Annuler',
           style: 'cancel',
         },
+
         {
+
           text: 'Supprimer',
+
           style: 'destructive',
 
           onPress: async () => {
@@ -194,24 +231,35 @@ export default function Orders({ navigation }) {
             try {
 
               if (!token) {
+
                 Alert.alert(
                   'Erreur',
                   'Reconnectez-vous.'
                 );
+
                 return;
+
               }
 
               await axios.delete(
-                `${BASE_URL}/commandes/${id}`,
+
+                `${API_URL}/commandes/${id}`,
+
                 {
+
                   headers: {
                     accessToken: token,
                   },
+
                   timeout: 15000,
+
                 }
+
               );
 
-              await fetchOrders();
+              // Actualisation de la liste
+
+              setRetry(previous => previous + 1);
 
               Alert.alert(
                 'Succès',
@@ -222,39 +270,72 @@ export default function Orders({ navigation }) {
 
               console.log(
                 'Erreur suppression :',
-                err.response?.data || err.message
+                err.message
               );
 
-              Alert.alert(
-                'Erreur',
-                'Impossible de supprimer la commande.'
+              console.log(
+                'Status :',
+                err.response?.status
               );
+
+              if (err.response?.status === 401) {
+
+                Alert.alert(
+                  'Session expirée',
+                  'Veuillez vous reconnecter.'
+                );
+
+              } else {
+
+                Alert.alert(
+                  'Erreur',
+                  'Impossible de supprimer la commande.'
+                );
+
+              }
 
             }
+
           },
+
         },
+
       ]
+
     );
+
   };
 
   // Pagination
 
   const totalPages = Math.max(
+
     1,
-    Math.ceil(listOfOrders.length / ITEMS_PER_PAGE)
+
+    Math.ceil(
+      listOfOrders.length / ITEMS_PER_PAGE
+    )
+
   );
 
   const paginatedOrders = listOfOrders.slice(
+
     (currentPage - 1) * ITEMS_PER_PAGE,
+
     currentPage * ITEMS_PER_PAGE
+
   );
 
   // Affichage du statut
 
   const getStatusLabel = (value) => {
+
     return STATUSES.find(
+
       item => item.value === value
+
     )?.label || value || 'Inconnu';
+
   };
 
   // Formatage de la date
@@ -266,8 +347,11 @@ export default function Orders({ navigation }) {
     const date = new Date(value);
 
     return Number.isNaN(date.getTime())
+
       ? value
+
       : date.toLocaleDateString('fr-FR');
+
   };
 
   // Carte d'une commande
@@ -286,11 +370,15 @@ export default function Orders({ navigation }) {
           <View style={styles.orderTitleContainer}>
 
             <View style={styles.iconBox}>
+
               <Package size={23} color="#198754" />
+
             </View>
 
             <Text style={styles.orderTitle}>
+
               Commande #{order.id}
+
             </Text>
 
           </View>
@@ -298,17 +386,23 @@ export default function Orders({ navigation }) {
           <View
             style={[
               styles.statusBadge,
-              { backgroundColor: `${statusColor}18` },
+              {
+                backgroundColor: `${statusColor}18`,
+              },
             ]}
           >
+
             <Text
               style={[
                 styles.statusText,
                 { color: statusColor },
               ]}
             >
+
               {getStatusLabel(order.Statut)}
+
             </Text>
+
           </View>
 
         </View>
@@ -324,13 +418,19 @@ export default function Orders({ navigation }) {
           <View style={styles.infoContent}>
 
             <Text style={styles.infoLabel}>
+
               Client
+
             </Text>
 
             <Text style={styles.infoValue}>
+
               {order.client
+
                 ? `${order.client.nom} ${order.client.prenom}`
+
                 : 'Non renseigné'}
+
             </Text>
 
           </View>
@@ -346,13 +446,19 @@ export default function Orders({ navigation }) {
           <View style={styles.infoContent}>
 
             <Text style={styles.infoLabel}>
+
               Livreur
+
             </Text>
 
             <Text style={styles.infoValue}>
+
               {order.livreur?.User
+
                 ? `${order.livreur.User.nom} ${order.livreur.User.prenom}`
+
                 : 'Non assigné'}
+
             </Text>
 
           </View>
@@ -368,11 +474,15 @@ export default function Orders({ navigation }) {
           <View style={styles.infoContent}>
 
             <Text style={styles.infoLabel}>
+
               Type de commande
+
             </Text>
 
             <Text style={styles.infoValue}>
+
               {order.type_commande}
+
             </Text>
 
           </View>
@@ -388,11 +498,15 @@ export default function Orders({ navigation }) {
           <View style={styles.infoContent}>
 
             <Text style={styles.infoLabel}>
+
               Date
+
             </Text>
 
             <Text style={styles.infoValue}>
+
               {formatDate(order.created_at)}
+
             </Text>
 
           </View>
@@ -406,11 +520,15 @@ export default function Orders({ navigation }) {
           <View>
 
             <Text style={styles.infoLabel}>
+
               Prix de livraison
+
             </Text>
 
             <Text style={styles.price}>
+
               {order.prixLivraison} DHS
+
             </Text>
 
           </View>
@@ -420,48 +538,66 @@ export default function Orders({ navigation }) {
             {/* Modifier */}
 
             <TouchableOpacity
+
               style={[
                 styles.actionButton,
                 { backgroundColor: '#FFF3E0' },
               ]}
+
               accessibilityLabel="Modifier la commande"
+
               onPress={() =>
                 navigation.navigate('OrderDetails', {
                   id: order.id,
                 })
               }
+
             >
+
               <Pencil size={19} color="#D97706" />
+
             </TouchableOpacity>
 
             {/* Voir les détails */}
 
             <TouchableOpacity
+
               style={[
                 styles.actionButton,
                 { backgroundColor: '#E7F3EB' },
               ]}
+
               accessibilityLabel="Voir les détails"
+
               onPress={() =>
                 navigation.navigate('OrderDetails', {
                   id: order.id,
                 })
               }
+
             >
+
               <Eye size={19} color="#198754" />
+
             </TouchableOpacity>
 
             {/* Supprimer */}
 
             <TouchableOpacity
+
               style={[
                 styles.actionButton,
                 { backgroundColor: '#FEE2E2' },
               ]}
+
               accessibilityLabel="Supprimer la commande"
+
               onPress={() => deleting(order.id)}
+
             >
+
               <Trash2 size={19} color="#DC2626" />
+
             </TouchableOpacity>
 
           </View>
@@ -471,6 +607,7 @@ export default function Orders({ navigation }) {
       </View>
 
     );
+
   };
 
   return (
@@ -488,26 +625,35 @@ export default function Orders({ navigation }) {
           <View style={{ flex: 1 }}>
 
             <Text style={styles.title}>
+
               Gestion des commandes
+
             </Text>
 
             <Text style={styles.subtitle}>
+
               {listOfOrders.length} commande(s)
+
             </Text>
 
           </View>
 
           <TouchableOpacity
+
             style={styles.addButton}
+
             onPress={() =>
               navigation.navigate('NewOrder')
             }
+
           >
 
             <Plus size={19} color="#FFFFFF" />
 
             <Text style={styles.addButtonText}>
+
               Ajouter
+
             </Text>
 
           </TouchableOpacity>
@@ -521,11 +667,17 @@ export default function Orders({ navigation }) {
           <Search size={21} color="#6B7280" />
 
           <TextInput
+
             style={styles.searchInput}
+
             placeholder="Rechercher un client..."
+
             placeholderTextColor="#9CA3AF"
+
             value={search}
+
             onChangeText={setSearch}
+
           />
 
         </View>
@@ -535,30 +687,41 @@ export default function Orders({ navigation }) {
         <View style={styles.filterContainer}>
 
           <ScrollView
+
             horizontal
+
             showsHorizontalScrollIndicator={false}
+
           >
 
             {STATUSES.map(item => (
 
               <TouchableOpacity
+
                 key={item.value}
+
                 style={[
                   styles.filterButton,
                   status === item.value &&
                     styles.activeFilter,
                 ]}
+
                 onPress={() => setStatus(item.value)}
+
               >
 
                 <Text
+
                   style={[
                     styles.filterText,
                     status === item.value &&
                       styles.activeFilterText,
                   ]}
+
                 >
+
                   {item.label}
+
                 </Text>
 
               </TouchableOpacity>
@@ -576,12 +739,17 @@ export default function Orders({ navigation }) {
           <View style={styles.center}>
 
             <ActivityIndicator
+
               size="large"
+
               color="#198754"
+
             />
 
             <Text style={styles.emptyText}>
+
               Chargement des commandes...
+
             </Text>
 
           </View>
@@ -591,16 +759,25 @@ export default function Orders({ navigation }) {
           <View style={styles.center}>
 
             <Text style={styles.errorText}>
+
               {error}
+
             </Text>
 
             <TouchableOpacity
+
               style={styles.addButton}
-              onPress={() => fetchOrders()}
+
+              onPress={() =>
+                setRetry(previous => previous + 1)
+              }
+
             >
 
               <Text style={styles.addButtonText}>
+
                 Réessayer
+
               </Text>
 
             </TouchableOpacity>
@@ -610,30 +787,42 @@ export default function Orders({ navigation }) {
         ) : (
 
           <FlatList
+
             data={paginatedOrders}
+
             renderItem={renderOrder}
+
             keyExtractor={item => String(item.id)}
+
             showsVerticalScrollIndicator={false}
+
             contentContainerStyle={{
               paddingBottom: 15,
               flexGrow: 1,
             }}
+
             ListEmptyComponent={
 
               <View style={styles.center}>
 
                 <Package
+
                   size={48}
+
                   color="#9CA3AF"
+
                 />
 
                 <Text style={styles.emptyText}>
+
                   Aucune commande trouvée.
+
                 </Text>
 
               </View>
 
             }
+
           />
 
         )}
@@ -645,43 +834,59 @@ export default function Orders({ navigation }) {
           <View style={styles.pagination}>
 
             <TouchableOpacity
+
               style={[
                 styles.pageButton,
                 currentPage === 1 &&
                   styles.disabledButton,
               ]}
+
               disabled={currentPage === 1}
+
               onPress={() =>
                 setCurrentPage(page => page - 1)
               }
+
             >
 
               <ChevronLeft
+
                 size={23}
+
                 color="#198754"
+
               />
 
             </TouchableOpacity>
 
             <Text style={styles.pageText}>
+
               Page {currentPage} / {totalPages}
+
             </Text>
 
             <TouchableOpacity
+
               style={[
                 styles.pageButton,
                 currentPage === totalPages &&
                   styles.disabledButton,
               ]}
+
               disabled={currentPage === totalPages}
+
               onPress={() =>
                 setCurrentPage(page => page + 1)
               }
+
             >
 
               <ChevronRight
+
                 size={23}
+
                 color="#198754"
+
               />
 
             </TouchableOpacity>
@@ -695,9 +900,10 @@ export default function Orders({ navigation }) {
     </SafeAreaView>
 
   );
+
 }
 
-// Styles
+// STYLES
 
 const styles = StyleSheet.create({
 

@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 
 import {
@@ -32,12 +31,9 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../../Components/AdminHeader';
-
 import axios from 'axios';
-
 import { useAuth } from '../../Context/authContext';
-
-const BASE_URL = 'http://172.20.10.10:3000/api';
+import API_URL from '../../services/apiConfig';
 
 const initialValues = {
   nom: '',
@@ -67,16 +63,11 @@ function FormInput({
   secure = false,
   error,
 }) {
-
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-
     <View style={styles.inputGroup}>
-
-      <Text style={styles.label}>
-        {label}
-      </Text>
+      <Text style={styles.label}>{label}</Text>
 
       <View
         style={[
@@ -84,7 +75,6 @@ function FormInput({
           error && styles.inputError,
         ]}
       >
-
         <Icon size={20} color="#198754" />
 
         <TextInput
@@ -106,7 +96,6 @@ function FormInput({
         />
 
         {secure && (
-
           <TouchableOpacity
             accessibilityLabel={
               showPassword
@@ -117,55 +106,36 @@ function FormInput({
               setShowPassword(previous => !previous)
             }
           >
-
             {showPassword ? (
-
               <EyeOff size={20} color="#6B7280" />
-
             ) : (
-
               <Eye size={20} color="#6B7280" />
-
             )}
-
           </TouchableOpacity>
-
         )}
-
       </View>
 
       {error ? (
-
-        <Text style={styles.errorText}>
-          {error}
-        </Text>
-
+        <Text style={styles.errorText}>{error}</Text>
       ) : null}
-
     </View>
-
   );
-
 }
 
 // Page principale
 
 export default function NewLivreur({ navigation }) {
-
   const { authData } = useAuth();
 
   const token = authData?.accessToken;
 
   const [form, setForm] = useState(initialValues);
-
   const [errors, setErrors] = useState({});
-
   const [saving, setSaving] = useState(false);
 
   // Modifier les champs du formulaire
 
   const updateField = (name, value) => {
-
     setForm(previous => ({
       ...previous,
       [name]: value,
@@ -175,151 +145,113 @@ export default function NewLivreur({ navigation }) {
       ...previous,
       [name]: '',
     }));
-
   };
 
   // Validation du formulaire
 
   const validateForm = () => {
-
     const newErrors = {};
 
     if (!form.nom.trim()) {
-
       newErrors.nom = 'Le nom est obligatoire.';
-
     }
 
     if (!form.prenom.trim()) {
-
       newErrors.prenom = 'Le prénom est obligatoire.';
-
     }
 
     if (!form.email.trim()) {
-
       newErrors.email = "L'email est obligatoire.";
-
     } else if (
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
         form.email.trim()
       )
     ) {
-
       newErrors.email = 'Email invalide.';
-
     }
 
     if (!form.telephone.trim()) {
-
       newErrors.telephone =
         'Le téléphone est obligatoire.';
-
     }
 
     if (!form.password.trim()) {
-
       newErrors.password =
         'Le mot de passe est obligatoire.';
-
     }
 
     if (!form.passwordConfirm) {
-
       newErrors.passwordConfirm =
         'Veuillez confirmer le mot de passe.';
-
     } else if (
       form.password !== form.passwordConfirm
     ) {
-
       newErrors.passwordConfirm =
         'Les mots de passe ne correspondent pas.';
-
     }
 
     if (!form.type_vehicule) {
-
       newErrors.type_vehicule =
         'Veuillez sélectionner un véhicule.';
-
     }
 
     setErrors(newErrors);
 
     return Object.keys(newErrors).length === 0;
-
   };
 
   // API : Ajouter un nouveau livreur
 
   const onSubmit = async () => {
-
     if (saving) return;
 
     // Vérification du token
 
     if (!token) {
-
       Alert.alert(
         'Session absente',
         'Veuillez vous reconnecter.'
       );
 
       return;
-
     }
 
     // Vérification du formulaire
 
     if (!validateForm()) {
-
       Alert.alert(
         'Formulaire incomplet',
         'Veuillez vérifier les informations saisies.'
       );
 
       return;
-
     }
 
     try {
-
       setSaving(true);
 
       const data = {
-
         ...form,
-
         nom: form.nom.trim(),
-
         prenom: form.prenom.trim(),
-
         email: form.email.trim(),
-
         telephone: form.telephone.trim(),
-
       };
+
+      console.log('API URL :', API_URL);
 
       // Appel direct au backend
 
       await axios.post(
-
-        `${BASE_URL}/livreurs`,
-
+        `${API_URL}/livreurs`,
         data,
-
         {
-
           headers: {
             accessToken: token,
             'Content-Type': 'application/json',
           },
-
           timeout: 15000,
-
         }
-
       );
 
       console.log(
@@ -327,30 +259,23 @@ export default function NewLivreur({ navigation }) {
       );
 
       Alert.alert(
-
         'Succès',
-
         'Le nouveau livreur a été ajouté avec succès.',
-
         [
           {
             text: 'OK',
-
             onPress: () => {
-
               setForm(initialValues);
-
               navigation.goBack();
-
             },
           },
         ],
-
         { cancelable: false }
-
       );
 
     } catch (error) {
+
+      console.log('API URL :', API_URL);
 
       console.log(
         'Erreur NewLivreur :',
@@ -360,6 +285,13 @@ export default function NewLivreur({ navigation }) {
       console.log(
         'Status :',
         error.response?.status
+      );
+
+      console.log(
+        'Backend :',
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        'Aucun message détaillé'
       );
 
       if (error.response?.status === 401) {
@@ -372,13 +304,11 @@ export default function NewLivreur({ navigation }) {
       } else {
 
         Alert.alert(
-
           'Erreur',
-
           error.response?.data?.message ||
           error.response?.data?.error ||
+          error.message ||
           "Impossible d'ajouter le livreur."
-
         );
 
       }
@@ -388,11 +318,9 @@ export default function NewLivreur({ navigation }) {
       setSaving(false);
 
     }
-
   };
 
   return (
-
     <SafeAreaView style={styles.container}>
 
       <AdminHeader title="Nouveau livreur" />
@@ -400,43 +328,29 @@ export default function NewLivreur({ navigation }) {
       {/* Bouton Retour */}
 
       <TouchableOpacity
-
         style={styles.backButton}
-
         onPress={() => navigation.goBack()}
-
         disabled={saving}
-
       >
-
         <ArrowLeft size={22} color="#198754" />
 
         <Text style={styles.backText}>
           Retour aux livreurs
         </Text>
-
       </TouchableOpacity>
 
       <KeyboardAvoidingView
-
         style={{ flex: 1 }}
-
         behavior={
           Platform.OS === 'ios'
             ? 'padding'
             : undefined
         }
-
       >
-
         <ScrollView
-
           style={styles.content}
-
           showsVerticalScrollIndicator={false}
-
           keyboardShouldPersistTaps="handled"
-
         >
 
           {/* En-tête de la page */}
@@ -444,12 +358,10 @@ export default function NewLivreur({ navigation }) {
           <View style={styles.pageHeader}>
 
             <View style={styles.headerIcon}>
-
               <UserPlus
                 size={38}
                 color="#198754"
               />
-
             </View>
 
             <Text style={styles.pageTitle}>
@@ -554,21 +466,17 @@ export default function NewLivreur({ navigation }) {
                 return (
 
                   <TouchableOpacity
-
                     key={vehicle.value}
-
                     style={[
                       styles.vehicleButton,
                       selected && styles.activeVehicle,
                     ]}
-
                     onPress={() =>
                       updateField(
                         'type_vehicule',
                         vehicle.value
                       )
                     }
-
                   >
 
                     <Icon
@@ -651,16 +559,12 @@ export default function NewLivreur({ navigation }) {
           {/* Bouton Ajouter */}
 
           <TouchableOpacity
-
             style={[
               styles.saveButton,
               saving && { opacity: 0.6 },
             ]}
-
             onPress={onSubmit}
-
             disabled={saving}
-
           >
 
             {saving ? (
@@ -674,11 +578,9 @@ export default function NewLivreur({ navigation }) {
             )}
 
             <Text style={styles.saveText}>
-
               {saving
                 ? 'Création en cours...'
                 : 'Ajouter le livreur'}
-
             </Text>
 
           </TouchableOpacity>
@@ -686,13 +588,9 @@ export default function NewLivreur({ navigation }) {
           {/* Bouton Annuler */}
 
           <TouchableOpacity
-
             style={styles.cancelButton}
-
             onPress={() => navigation.goBack()}
-
             disabled={saving}
-
           >
 
             <Text style={styles.cancelText}>
@@ -708,9 +606,7 @@ export default function NewLivreur({ navigation }) {
       </KeyboardAvoidingView>
 
     </SafeAreaView>
-
   );
-
 }
 
 // STYLES

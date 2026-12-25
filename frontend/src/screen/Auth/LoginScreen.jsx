@@ -24,6 +24,7 @@ import {
 import { saveAuthData, getAuthData, removeAuthData } from '../../services/storageService.js';
 import axios from 'axios';
 import {useAuth} from '../../Context/authContext.jsx'
+import API_URL from '../../services/apiConfig';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
@@ -35,8 +36,8 @@ export default function LoginScreen({ navigation }) {
 
   const handleLogin = () => {
     const data = { email, password }
-    console.log('Connexion :', data);
-    axios.post('http://172.20.10.3:3000/api/auth/login',data).then(async (response)=>{
+    console.log('API URL :', API_URL);
+    axios.post(`${API_URL}/auth/login`, data).then(async (response)=>{
       console.log('Réponse du serveur :', response.data);
       await login(response.data)
       console.log('login succed ');

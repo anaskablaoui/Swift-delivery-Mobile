@@ -37,8 +37,7 @@ import axios from 'axios';
 import AdminHeader from '../../Components/AdminHeader';
 
 import { useAuth } from '../../Context/authContext';
-
-const BASE_URL = 'http://172.20.10.10:3000/api';
+import API_URL from '../../services/apiConfig';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -81,7 +80,7 @@ export default function Utilisateurs({ navigation }) {
 
   const [error, setError] = useState('');
 
-  // API : Récupérer les utilisateurs
+  // API GET : Récupérer les utilisateurs
 
   const fetchUtilisateurs = useCallback(async (signal) => {
 
@@ -103,10 +102,9 @@ export default function Utilisateurs({ navigation }) {
 
       const response = await axios.get(
 
-        `${BASE_URL}/utilisateurs`,
+        `${API_URL}/utilisateurs`,
 
         {
-
           headers: {
             accessToken: token,
           },
@@ -114,7 +112,6 @@ export default function Utilisateurs({ navigation }) {
           timeout: 15000,
 
           signal,
-
         }
 
       );
@@ -164,7 +161,9 @@ export default function Utilisateurs({ navigation }) {
 
       } else if (err.response?.status === 403) {
 
-        setError('Accès non autorisé.');
+        setError(
+          'Accès non autorisé.'
+        );
 
       } else if (err.response?.status === 404) {
 
@@ -192,7 +191,7 @@ export default function Utilisateurs({ navigation }) {
 
   }, [token]);
 
-  // Chargement automatique
+  // Chargement automatique des utilisateurs
 
   useEffect(() => {
 
@@ -249,15 +248,21 @@ export default function Utilisateurs({ navigation }) {
   // Statistiques
 
   const totalAdmins = utilisateurs.filter(
+
     user => user.role === 'admin'
+
   ).length;
 
   const totalClients = utilisateurs.filter(
+
     user => user.role === 'client'
+
   ).length;
 
   const totalLivreurs = utilisateurs.filter(
+
     user => user.role === 'livreur'
+
   ).length;
 
   // Pagination
@@ -301,12 +306,14 @@ export default function Utilisateurs({ navigation }) {
         <View style={styles.cardHeader}>
 
           <View
+
             style={[
               styles.avatar,
               {
                 backgroundColor: `${roleColor}18`,
               },
             ]}
+
           >
 
             <RoleIcon
@@ -326,25 +333,31 @@ export default function Utilisateurs({ navigation }) {
             </Text>
 
             <Text style={styles.userId}>
+
               Utilisateur #{user.id}
+
             </Text>
 
           </View>
 
           <View
+
             style={[
               styles.roleBadge,
               {
                 backgroundColor: `${roleColor}18`,
               },
             ]}
+
           >
 
             <Text
+
               style={[
                 styles.roleText,
                 { color: roleColor },
               ]}
+
             >
 
               {ROLE_LABELS[user.role] ||
@@ -372,11 +385,15 @@ export default function Utilisateurs({ navigation }) {
           <View style={styles.infoContent}>
 
             <Text style={styles.infoLabel}>
+
               Email
+
             </Text>
 
             <Text style={styles.infoValue}>
+
               {user.email || 'Non renseigné'}
+
             </Text>
 
           </View>
@@ -396,11 +413,15 @@ export default function Utilisateurs({ navigation }) {
           <View style={styles.infoContent}>
 
             <Text style={styles.infoLabel}>
+
               Téléphone
+
             </Text>
 
             <Text style={styles.infoValue}>
+
               {user.telephone || 'Non renseigné'}
+
             </Text>
 
           </View>
@@ -422,14 +443,19 @@ export default function Utilisateurs({ navigation }) {
       {/* Bouton Retour */}
 
       <TouchableOpacity
+
         style={styles.backButton}
+
         onPress={() => navigation.goBack()}
+
       >
 
         <ArrowLeft size={22} color="#198754" />
 
         <Text style={styles.backText}>
+
           Retour
+
         </Text>
 
       </TouchableOpacity>
@@ -443,19 +469,27 @@ export default function Utilisateurs({ navigation }) {
           <View style={{ flex: 1 }}>
 
             <Text style={styles.title}>
+
               Gestion des utilisateurs
+
             </Text>
 
             <Text style={styles.subtitle}>
+
               Consultez les comptes de la plateforme.
+
             </Text>
 
           </View>
 
           <TouchableOpacity
+
             style={styles.refreshButton}
+
             onPress={() => fetchUtilisateurs()}
+
             disabled={loading}
+
           >
 
             <RefreshCw
@@ -467,7 +501,7 @@ export default function Utilisateurs({ navigation }) {
 
         </View>
 
-        {/* Nombre total */}
+        {/* Nombre total des utilisateurs */}
 
         <View style={styles.totalCard}>
 
@@ -480,13 +514,17 @@ export default function Utilisateurs({ navigation }) {
           <View>
 
             <Text style={styles.totalLabel}>
+
               Total utilisateurs
+
             </Text>
 
             <Text style={styles.totalNumber}>
+
               {loading || error
                 ? '—'
                 : utilisateurs.length}
+
             </Text>
 
           </View>
@@ -497,59 +535,83 @@ export default function Utilisateurs({ navigation }) {
 
         <View style={styles.statsContainer}>
 
+          {/* Administrateurs */}
+
           <View style={styles.statCard}>
 
             <Shield size={23} color="#7C3AED" />
 
             <Text
+
               style={[
                 styles.statNumber,
                 { color: '#7C3AED' },
               ]}
+
             >
+
               {loading || error ? '—' : totalAdmins}
+
             </Text>
 
             <Text style={styles.statLabel}>
+
               Admins
+
             </Text>
 
           </View>
+
+          {/* Clients */}
 
           <View style={styles.statCard}>
 
             <User size={23} color="#198754" />
 
             <Text
+
               style={[
                 styles.statNumber,
                 { color: '#198754' },
               ]}
+
             >
+
               {loading || error ? '—' : totalClients}
+
             </Text>
 
             <Text style={styles.statLabel}>
+
               Clients
+
             </Text>
 
           </View>
+
+          {/* Livreurs */}
 
           <View style={styles.statCard}>
 
             <Truck size={23} color="#2563EB" />
 
             <Text
+
               style={[
                 styles.statNumber,
                 { color: '#2563EB' },
               ]}
+
             >
+
               {loading || error ? '—' : totalLivreurs}
+
             </Text>
 
             <Text style={styles.statLabel}>
+
               Livreurs
+
             </Text>
 
           </View>
@@ -585,8 +647,11 @@ export default function Utilisateurs({ navigation }) {
         <View style={styles.filterContainer}>
 
           <ScrollView
+
             horizontal
+
             showsHorizontalScrollIndicator={false}
+
           >
 
             {ROLES.map(role => (
@@ -608,11 +673,13 @@ export default function Utilisateurs({ navigation }) {
               >
 
                 <Text
+
                   style={[
                     styles.filterText,
                     roleFilter === role.value &&
                       styles.activeFilterText,
                   ]}
+
                 >
 
                   {role.label}
@@ -627,19 +694,24 @@ export default function Utilisateurs({ navigation }) {
 
         </View>
 
-        {/* Chargement */}
+        {/* Chargement des utilisateurs */}
 
         {loading ? (
 
           <View style={styles.center}>
 
             <ActivityIndicator
+
               size="large"
+
               color="#198754"
+
             />
 
             <Text style={styles.emptyText}>
+
               Chargement des utilisateurs...
+
             </Text>
 
           </View>
@@ -649,7 +721,9 @@ export default function Utilisateurs({ navigation }) {
           <View style={styles.center}>
 
             <Text style={styles.errorText}>
+
               {error}
+
             </Text>
 
             <TouchableOpacity
@@ -661,12 +735,17 @@ export default function Utilisateurs({ navigation }) {
             >
 
               <RefreshCw
+
                 size={18}
+
                 color="#FFFFFF"
+
               />
 
               <Text style={styles.retryText}>
+
                 Réessayer
+
               </Text>
 
             </TouchableOpacity>
@@ -697,12 +776,17 @@ export default function Utilisateurs({ navigation }) {
               <View style={styles.center}>
 
                 <Users
+
                   size={48}
+
                   color="#9CA3AF"
+
                 />
 
                 <Text style={styles.emptyText}>
+
                   Aucun utilisateur trouvé.
+
                 </Text>
 
               </View>
@@ -736,14 +820,19 @@ export default function Utilisateurs({ navigation }) {
             >
 
               <ChevronLeft
+
                 size={23}
+
                 color="#198754"
+
               />
 
             </TouchableOpacity>
 
             <Text style={styles.pageText}>
+
               Page {currentPage} / {totalPages}
+
             </Text>
 
             <TouchableOpacity
@@ -763,8 +852,11 @@ export default function Utilisateurs({ navigation }) {
             >
 
               <ChevronRight
+
                 size={23}
+
                 color="#198754"
+
               />
 
             </TouchableOpacity>

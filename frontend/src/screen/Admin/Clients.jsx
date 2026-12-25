@@ -1,9 +1,5 @@
 
-import React, {
-  useEffect,
-  useState,
-  useCallback,
-} from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
   View,
@@ -30,19 +26,16 @@ import {
 } from 'lucide-react-native';
 
 import AdminHeader from '../../Components/AdminHeader';
-
 import axios from 'axios';
-
 import { useAuth } from '../../Context/authContext';
+import API_URL from '../../services/apiConfig';
 
-const BASE_URL = 'http://172.20.10.10:3000/api';
 
 const ITEMS_PER_PAGE = 10;
 
 // Composant photo du client
 
 function ClientAvatar({ photo }) {
-
   const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
@@ -50,25 +43,17 @@ function ClientAvatar({ photo }) {
   }, [photo]);
 
   return (
-
     <View style={styles.avatar}>
-
       {photo && !imageError ? (
-
         <Image
           source={{ uri: photo }}
           style={styles.avatarImage}
           onError={() => setImageError(true)}
         />
-
       ) : (
-
         <User size={30} color="#198754" />
-
       )}
-
     </View>
-
   );
 }
 
@@ -77,7 +62,6 @@ function ClientAvatar({ photo }) {
 export default function Clients({ navigation }) {
 
   const { authData } = useAuth();
-
   const token = authData?.accessToken;
 
   const [listOfClients, setListOfClients] = useState([]);
@@ -85,129 +69,91 @@ export default function Clients({ navigation }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
-  // API : Récupérer les clients
-
-  const fetchClients = useCallback(async (signal) => {
-
-    try {
-
-      setLoading(true);
-      setError('');
-
-      if (!token) {
-
-        setError(
-          'Session absente. Reconnectez-vous.'
-        );
-
-        return;
-      }
-
-      const response = await axios.get(
-        `${BASE_URL}/clients`,
-        {
-
-          headers: {
-            accessToken: token,
-          },
-
-          params: {
-            search: search,
-          },
-
-          timeout: 15000,
-
-          signal,
-
-        }
-      );
-
-      if (signal?.aborted) return;
-
-      if (!Array.isArray(response.data)) {
-
-        throw new Error(
-          'Format de réponse inattendu.'
-        );
-
-      }
-
-      setListOfClients(response.data);
-
-      setCurrentPage(1);
-
-      console.log(
-        'Clients récupérés :',
-        response.data.length
-      );
-
-    } catch (err) {
-
-      if (signal?.aborted) return;
-
-      console.log(
-        'Erreur Clients :',
-        err.message
-      );
-
-      console.log(
-        'Status :',
-        err.response?.status
-      );
-
-      console.log(
-        'Backend :',
-        err.response?.data
-      );
-
-      if (err.response?.status === 401) {
-
-        setError(
-          'Session refusée ou expirée. Reconnectez-vous.'
-        );
-
-      } else {
-
-        setError(
-          'Impossible de récupérer les clients.'
-        );
-
-      }
-
-    } finally {
-
-      if (!signal?.aborted) {
-
-        setLoading(false);
-
-      }
-
-    }
-
-  }, [search, token]);
-
-  // Recherche avec un délai de 500 ms
+  // API : Récupérer les clients avec useEffect
 
   useEffect(() => {
 
     const controller = new AbortController();
 
-    const timer = setTimeout(() => {
+    const fetchClients = async () => {
 
-      fetchClients(controller.signal);
+      setLoading(true);
+      setError('');
 
-    }, 500);
+      try {
 
-    return () => {
+        if (!token) {
+          setError('Session absente. Reconnectez-vous.');
+          return;
+        }
 
-      clearTimeout(timer);
+        const response = await axios.get(
+          `${API_URL}/clients`,
+          {
+            headers: {
+              accessToken: token,
+            },
+            params: {
+              search: search,
+            },
+            timeout: 15000,
+            signal: controller.signal,
+          }
+        );
 
-      controller.abort();
+        if (controller.signal.aborted) return;
+
+        if (!Array.isArray(response.data)) {
+          throw new Error('Format de réponse inattendu.');
+        }
+
+        setListOfClients(response.data);
+        setCurrentPage(1);
+
+        console.log(
+          'Clients récupérés :',
+          response.data.length
+        );
+
+      } catch (err) {
+
+        if (controller.signal.aborted) return;
+
+        console.log('Erreur Clients :', err.message);
+        console.log('Status :', err.response?.status);
+
+        if (err.response?.status === 401) {
+          setError(
+            'Session refusée ou expirée. Reconnectez-vous.'
+          );
+        } else {
+          setError(
+            'Impossible de récupérer les clients.'
+          );
+        }
+
+      } finally {
+
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+
+      }
 
     };
 
-  }, [fetchClients]);
+    // Recherche avec un délai de 500 ms
+
+    const timer = setTimeout(fetchClients, 500);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+
+  }, [search, token, retry]);
 
   // Pagination
 
@@ -256,9 +202,7 @@ export default function Clients({ navigation }) {
         <View style={styles.infoRow}>
 
           <View style={styles.infoIcon}>
-
             <Mail size={19} color="#198754" />
-
           </View>
 
           <View style={styles.infoContent}>
@@ -280,9 +224,7 @@ export default function Clients({ navigation }) {
         <View style={styles.infoRow}>
 
           <View style={styles.infoIcon}>
-
             <Phone size={19} color="#198754" />
-
           </View>
 
           <View style={styles.infoContent}>
@@ -354,9 +296,7 @@ export default function Clients({ navigation }) {
           </View>
 
           <View style={styles.headerIcon}>
-
             <Users size={25} color="#198754" />
-
           </View>
 
         </View>
@@ -366,9 +306,7 @@ export default function Clients({ navigation }) {
         <View style={styles.totalCard}>
 
           <View style={styles.totalIcon}>
-
             <Users size={27} color="#198754" />
-
           </View>
 
           <View>
@@ -423,6 +361,8 @@ export default function Clients({ navigation }) {
 
         ) : error ? (
 
+          /* Gestion des erreurs */
+
           <View style={styles.center}>
 
             <Text style={styles.errorText}>
@@ -431,7 +371,9 @@ export default function Clients({ navigation }) {
 
             <TouchableOpacity
               style={styles.retryButton}
-              onPress={() => fetchClients()}
+              onPress={() =>
+                setRetry(previous => previous + 1)
+              }
             >
 
               <Text style={styles.retryText}>
@@ -447,15 +389,10 @@ export default function Clients({ navigation }) {
           /* Liste des clients */
 
           <FlatList
-
             data={paginatedClients}
-
             renderItem={renderClient}
-
             keyExtractor={item => String(item.id)}
-
             showsVerticalScrollIndicator={false}
-
             keyboardShouldPersistTaps="handled"
 
             contentContainerStyle={{
