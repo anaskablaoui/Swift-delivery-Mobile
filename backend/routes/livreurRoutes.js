@@ -82,6 +82,7 @@ router.post('/', validationToken, (req,res)=> {
         telephone:payload.telephone,
         email:payload.email,
         password_hash:hash,
+        role: 'livreur'
     }
         db.User.create(userData).then((user)=>{
             const livreurData={
