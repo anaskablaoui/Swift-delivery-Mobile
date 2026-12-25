@@ -36,7 +36,7 @@ export default function LoginScreen({ navigation }) {
   const handleLogin = () => {
     const data = { email, password }
     console.log('Connexion :', data);
-    axios.post('http://192.168.1.67:3000/api/auth/login',data).then(async (response)=>{
+    axios.post('http://172.20.10.3:3000/api/auth/login',data).then(async (response)=>{
       console.log('Réponse du serveur :', response.data);
       await login(response.data)
       console.log('login succed ');
