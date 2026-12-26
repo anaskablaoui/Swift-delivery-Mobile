@@ -17,6 +17,8 @@ import {
 } from 'lucide-react-native';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
+import API_URL from '../../services/apiConfig';
 
 const FILTER_OPTIONS = [
   { key: 'all', label: 'Toutes' },
@@ -34,7 +36,7 @@ export default function OrdersScreen({ navigation }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   useEffect(() => {
     if (!authData?.accessToken) {
@@ -43,9 +45,9 @@ export default function OrdersScreen({ navigation }) {
       return;
     }
 
-    axios.get('http://192.168.1.67:3000/api/commandes', {
+    axios.get(`${API_URL}/commandes`, {
       headers: { accessToken: authData.accessToken },
-    })
+    }).catch((e) => retryRequest(e, logout))
       .then((response) => {
         if (!Array.isArray(response.data)) {
           throw new Error('La réponse des commandes doit être une liste.');

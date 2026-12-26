@@ -36,6 +36,7 @@ import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import API_URL from '../../services/apiConfig';
 // Composant pour les champs de tarification
 
@@ -108,7 +109,7 @@ function PriceInput({
 
 export default function Settings({ navigation }) {
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   const token = authData?.accessToken;
 
@@ -160,7 +161,7 @@ export default function Settings({ navigation }) {
           signal,
         }
 
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       if (signal?.aborted) return false;
 
@@ -426,7 +427,7 @@ export default function Settings({ navigation }) {
           timeout: 15000,
         }
 
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       console.log(
         'Paramètres enregistrés avec succès'

@@ -31,6 +31,7 @@ import {
 import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import API_URL from '../../services/apiConfig';
 
 
@@ -108,7 +109,7 @@ export default function LivreurDetails({
   navigation,
 }) {
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   const token = authData?.accessToken;
 
@@ -153,7 +154,7 @@ export default function LivreurDetails({
             timeout: 15000,
             signal: controller.signal,
           }
-        );
+        ).catch((e) => retryRequest(e, logout));
 
         if (controller.signal.aborted) return;
 
@@ -348,7 +349,7 @@ export default function LivreurDetails({
           },
           timeout: 15000,
         }
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       console.log(
         'Livreur modifié avec succès'

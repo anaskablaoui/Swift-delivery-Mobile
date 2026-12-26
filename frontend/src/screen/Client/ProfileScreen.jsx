@@ -25,6 +25,8 @@ import {
 } from 'lucide-react-native';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
+import API_URL from '../../services/apiConfig';
 
 export default function ProfileScreen({ navigation }) {
   // Informations utilisateur
@@ -47,11 +49,11 @@ export default function ProfileScreen({ navigation }) {
     if (!authData?.accessToken) return;
 
     axios
-      .get('http://192.168.1.67:3000/api/auth/me', {
+      .get(`${API_URL}/auth/me`, {
         headers: {
           accessToken: authData.accessToken,
         },
-      })
+      }).catch((e) => retryRequest(e, logout))
       .then((response) => {
         setProfileData(response.data);
         setEditPhone(response.data.telephone ?? '');
@@ -67,7 +69,7 @@ export default function ProfileScreen({ navigation }) {
   const handleUpdatePassword = () => {
     console.log('Mise à jour mot de passe :', { oldPassword, newPassword, confirmPassword });
     // Logique de changement de mot de passe
-    axios.put(`http://192.168.1.67:3000/api/auth/password`,{oldPassword,newPassword,confirmPassword}, {headers:{accessToken:authData.accessToken}})
+    axios.put(`${API_URL}/auth/password`,{oldPassword,newPassword,confirmPassword}, {headers:{accessToken:authData.accessToken}}).catch((e) => retryRequest(e, logout))
     .then((response)=>{
       alert('Mot de passe mis à jour avec succès !');
 
@@ -82,7 +84,7 @@ export default function ProfileScreen({ navigation }) {
 
   const handleUpdateInfo = () => {
     console.log('Mise à jour informations :', { editPhone, editEmail });
-    axios.put(`http://192.168.1.67:3000/api/auth/me`,{telephone:editPhone,email:editEmail},{headers:{accessToken:authData.accessToken}})
+    axios.put(`${API_URL}/auth/me`,{telephone:editPhone,email:editEmail},{headers:{accessToken:authData.accessToken}}).catch((e) => retryRequest(e, logout))
       .then((response)=>{
         alert('Informations personnelles mises à jour !');
         DevSettings.reload();

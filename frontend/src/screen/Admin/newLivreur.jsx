@@ -33,6 +33,7 @@ import {
 import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 
 import API_URL from '../../services/apiConfig';
 
@@ -127,7 +128,7 @@ function FormInput({
 // Page principale
 
 export default function NewLivreur({ navigation }) {
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   const token = authData?.accessToken;
 
@@ -254,7 +255,7 @@ export default function NewLivreur({ navigation }) {
           },
           timeout: 15000,
         }
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       console.log(
         'Nouveau livreur ajouté avec succès'

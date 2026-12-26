@@ -9,6 +9,7 @@ import { User, Lock, Phone, Mail, Camera, LogOut, Check } from 'lucide-react-nat
 import axios from 'axios';
 import API_URL from '../../services/apiConfig';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import styles, { colors } from './styles';
 import { errorMessage } from '../../utils/errorMessage';
 
@@ -46,7 +47,7 @@ export default function ProfileScreen({ navigation }) {
     axios.get(`${API_URL}/auth/me`, {
       headers: { accessToken },
       signal: controller.signal,
-    })
+    }).catch((e) => retryRequest(e, logout))
     .then(response => {
       if (controller.signal.aborted) return;
 
@@ -85,7 +86,7 @@ export default function ProfileScreen({ navigation }) {
       oldPassword, newPassword, confirmPassword,
     }, {
       headers: { accessToken },
-    })
+    }).catch((e) => retryRequest(e, logout))
     .then(() => {
       Alert.alert('Succès', 'Mot de passe mis à jour avec succès !');
       setOldPassword('');
@@ -113,7 +114,7 @@ export default function ProfileScreen({ navigation }) {
 
     axios.put(`${API_URL}/auth/me`, { telephone, email }, {
       headers: { accessToken },
-    })
+    }).catch((e) => retryRequest(e, logout))
     .then(() => {
       setProfileData(previous => ({ ...previous, telephone, email }));
       setEditPhone(telephone);

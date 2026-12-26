@@ -30,6 +30,7 @@ import AdminHeader from '../../Components/AdminHeader';
 
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 
 import API_URL from '../../services/apiConfig';
 
@@ -283,7 +284,7 @@ export default function OrderDetails({
   navigation,
 }) {
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
   const token = authData?.accessToken;
 
   const id = route?.params?.id;
@@ -335,7 +336,7 @@ export default function OrderDetails({
           },
           timeout: 15000,
         }
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       setOrder(response.data);
 
@@ -492,7 +493,7 @@ export default function OrderDetails({
           },
           timeout: 15000,
         }
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       console.log(
         'Commande modifiée :',

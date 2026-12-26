@@ -28,6 +28,7 @@ import {
 import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import API_URL from '../../services/apiConfig';
 
 
@@ -61,7 +62,7 @@ function ClientAvatar({ photo }) {
 
 export default function Clients({ navigation }) {
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
   const token = authData?.accessToken;
 
   const [listOfClients, setListOfClients] = useState([]);
@@ -101,7 +102,7 @@ export default function Clients({ navigation }) {
             timeout: 15000,
             signal: controller.signal,
           }
-        );
+        ).catch((e) => retryRequest(e, logout));
 
         if (controller.signal.aborted) return;
 

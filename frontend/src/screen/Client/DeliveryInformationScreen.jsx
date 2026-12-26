@@ -19,7 +19,9 @@ import {
   MapPin,
 } from 'lucide-react-native';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import axios from 'axios';
+import API_URL from '../../services/apiConfig';
 
 // Valeurs de l'ENUM type_commande côté backend
 const DELIVERY_TYPES = ['restaurant', 'pharmacie', 'colis', 'courses'];
@@ -28,7 +30,7 @@ export default function DeliveryInformationScreen({ navigation, route }) {
   const  id = route?.params?.id;
 
   const [commande, setCommande] = useState(null);
-  const {authData} = useAuth();
+  const {authData, logout} = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -46,7 +48,7 @@ export default function DeliveryInformationScreen({ navigation, route }) {
       return;
     }
 
-    axios.get(`http://192.168.1.67:3000/api/commandes/${id}`  ,{ headers: {accessToken:authData.accessToken}})
+    axios.get(`${API_URL}/commandes/${id}`  ,{ headers: {accessToken:authData.accessToken}}).catch((e) => retryRequest(e, logout))
       .then((response) =>{
         if(response.data)
         {
@@ -74,7 +76,7 @@ export default function DeliveryInformationScreen({ navigation, route }) {
     };
     console.log('Informations validées :', payload);
 
-    axios.put(`http://192.168.1.67:3000/api/commandes/${id}`  ,payload,{ headers: {accessToken:authData.accessToken}})
+    axios.put(`${API_URL}/commandes/${id}`  ,payload,{ headers: {accessToken:authData.accessToken}}).catch((e) => retryRequest(e, logout))
       .then((response)=>{
         console.log('it worked');
         DevSettings.reload();
@@ -82,7 +84,7 @@ export default function DeliveryInformationScreen({ navigation, route }) {
   };
 
   const handleDelete =()=>{
-    axios.delete(`http://192.168.1.67:3000/api/commandes/${id}`,{headers: {accessToken:authData.accessToken}})
+    axios.delete(`${API_URL}/commandes/${id}`,{headers: {accessToken:authData.accessToken}}).catch((e) => retryRequest(e, logout))
       .then((response)=>{
         console.log('commande delted');
       })

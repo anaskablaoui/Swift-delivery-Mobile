@@ -35,6 +35,7 @@ import {
 import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import API_URL from '../../services/apiConfig';
 
 
@@ -88,7 +89,7 @@ function InfoRow({ icon: Icon, label, value }) {
 
 export default function Livreurs({ navigation }) {
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   const token = authData?.accessToken;
 
@@ -156,7 +157,7 @@ export default function Livreurs({ navigation }) {
 
           }
 
-        );
+        ).catch((e) => retryRequest(e, logout));
 
         if (controller.signal.aborted) return;
 
@@ -293,7 +294,7 @@ export default function Livreurs({ navigation }) {
 
                 }
 
-              );
+              ).catch((e) => retryRequest(e, logout));
 
               // Actualiser la liste après suppression
 

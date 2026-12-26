@@ -35,6 +35,7 @@ import AdminHeader from '../../Components/AdminHeader';
 
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 
 import API_URL from '../../services/apiConfig';
 
@@ -61,7 +62,7 @@ const STATUS_COLORS = {
 
 export default function Orders({ navigation }) {
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   const token = authData?.accessToken;
 
@@ -128,7 +129,7 @@ export default function Orders({ navigation }) {
 
           }
 
-        );
+        ).catch((e) => retryRequest(e, logout));
 
         if (controller.signal.aborted) return;
 
@@ -255,7 +256,7 @@ export default function Orders({ navigation }) {
 
                 }
 
-              );
+              ).catch((e) => retryRequest(e, logout));
 
               // Actualisation de la liste
 

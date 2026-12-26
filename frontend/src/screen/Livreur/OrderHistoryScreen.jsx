@@ -8,6 +8,7 @@ import LoadingIndicator, { ErrorMessage, EmptyState } from '../../Components/Liv
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import { useLivreurData } from '../../Context/LivreurDataContext';
 
 import API_URL from '../../services/apiConfig';
@@ -18,7 +19,7 @@ const ITEMS_PER_PAGE = 10;
 const EMPTY_ORDERS = [];
 
 export default function OrderHistoryScreen({ navigation }) {
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
   const accessToken = authData?.accessToken;
   const { version } = useLivreurData();
   const [orders, setOrders] = useState(null);
@@ -52,7 +53,7 @@ export default function OrderHistoryScreen({ navigation }) {
         headers: { accessToken },
         params: { search, status },
         signal: controller.signal,
-      })
+      }).catch((e) => retryRequest(e, logout))
         .then((response) => {
           if (controller.signal.aborted) return;
           if (!Array.isArray(response.data)) throw new Error('Format des commandes invalide');

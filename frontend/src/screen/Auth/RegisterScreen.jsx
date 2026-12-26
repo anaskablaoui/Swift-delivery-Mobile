@@ -22,6 +22,7 @@ import {
   ArrowRight,
 } from 'lucide-react-native';
 import axios from 'axios';
+import API_URL from '../../services/apiConfig';
 
 export default function RegisterScreen({ navigation }) {
   const [role, setRole] = useState('client'); // 'client' ou 'livreur'
@@ -49,7 +50,7 @@ export default function RegisterScreen({ navigation }) {
   password,
   passwordConfirm: confirmPassword,
 };
-      axios.post ('http://192.168.1.67:3000/api/auth/register',data).then(
+      axios.post (`${API_URL}/auth/register`,data).then(
         (response)=>{
           
           console.log("register successfully ")

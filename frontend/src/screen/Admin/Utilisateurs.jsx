@@ -37,6 +37,7 @@ import axios from 'axios';
 import AdminHeader from '../../Components/AdminHeader';
 
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import API_URL from '../../services/apiConfig';
 
 const ITEMS_PER_PAGE = 10;
@@ -64,7 +65,7 @@ const ROLE_LABELS = {
 
 export default function Utilisateurs({ navigation }) {
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   const token = authData?.accessToken;
 
@@ -114,7 +115,7 @@ export default function Utilisateurs({ navigation }) {
           signal,
         }
 
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       if (signal?.aborted) return;
 

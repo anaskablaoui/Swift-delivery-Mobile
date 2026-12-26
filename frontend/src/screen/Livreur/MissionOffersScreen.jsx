@@ -5,13 +5,14 @@ import LoadingIndicator, { ErrorMessage, EmptyState } from '../../Components/Liv
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import { useLivreurData } from '../../Context/LivreurDataContext';
 import API_URL from '../../services/apiConfig';
 import styles from './styles';
 import { errorMessage } from '../../utils/errorMessage';
 
 export default function MissionOffersScreen() {
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
   const accessToken = authData?.accessToken;
   const { version, invalidateData } = useLivreurData();
   const [offers, setOffers] = useState(null);
@@ -41,7 +42,7 @@ export default function MissionOffersScreen() {
     axios.get(`${API_URL}/mission`, {
       headers: { accessToken },
       signal: controller.signal,
-    })
+    }).catch((e) => retryRequest(e, logout))
       .then(response => {
         if (controller.signal.aborted) return;
         console.log('Status HTTP :', response.status);
@@ -78,11 +79,11 @@ export default function MissionOffersScreen() {
       if (accept) {
         await axios.patch(`${API_URL}/mission/${id}/validate`, {}, {
           headers: { accessToken },
-        });
+        }).catch((e) => retryRequest(e, logout));
       } else {
         await axios.delete(`${API_URL}/mission/${id}/refuse`, {
           headers: { accessToken },
-        });
+        }).catch((e) => retryRequest(e, logout));
       }
 
       setOffers(previous => (previous || []).filter(offer => offer.id !== id));

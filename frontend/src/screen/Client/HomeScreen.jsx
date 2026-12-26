@@ -23,6 +23,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
+import API_URL from '../../services/apiConfig';
 
 
 export default function HomeScreen({ navigation }) {
@@ -30,7 +32,7 @@ export default function HomeScreen({ navigation }) {
   const [todayDelivery, setTodayDelivery] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const {authData} = useAuth()
+  const {authData, logout} = useAuth()
   useEffect(()=>{
     if (!authData?.accessToken) {
       setErrorMessage('Votre session est expirée. Veuillez vous reconnecter.');
@@ -38,9 +40,9 @@ export default function HomeScreen({ navigation }) {
       return;
     }
 
-        axios.get('http://192.168.1.67:3000/api/commandes', {
+        axios.get(`${API_URL}/commandes`, {
       headers: { accessToken: authData.accessToken },
-    })
+    }).catch((e) => retryRequest(e, logout))
       .then((response) => {
         if (!Array.isArray(response.data)) {
           throw new Error('La réponse des commandes doit être une liste.');

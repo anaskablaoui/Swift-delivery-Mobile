@@ -7,6 +7,7 @@ import LoadingIndicator, { ErrorMessage } from '../../Components/Livreur/Loading
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import { useLivreurData } from '../../Context/LivreurDataContext';
 
 import API_URL from '../../services/apiConfig';
@@ -14,7 +15,7 @@ import styles, { colors } from './styles';
 import { errorMessage } from '../../utils/errorMessage';
 
 export default function DashboardScreen() {
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
   const accessToken = authData?.accessToken;
   const { version } = useLivreurData();
   const [dashboardData, setDashboardData] = useState(null);
@@ -43,11 +44,11 @@ export default function DashboardScreen() {
       axios.get(`${API_URL}/stats/dashboard`, {
         headers: { accessToken },
         signal: controller.signal,
-      }),
+      }).catch((e) => retryRequest(e, logout)),
       axios.get(`${API_URL}/stats/gains-par-mois`, {
         headers: { accessToken },
         signal: controller.signal,
-      }),
+      }).catch((e) => retryRequest(e, logout)),
     ])
       .then((responses) => {
         if (controller.signal.aborted) return;

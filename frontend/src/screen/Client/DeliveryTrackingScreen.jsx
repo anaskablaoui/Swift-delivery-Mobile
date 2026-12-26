@@ -19,10 +19,12 @@ import axios from 'axios';
 import MapView , {UrlTile, Marker, Polyline} from 'react-native-maps'
 import Svg, {Path, Circle} from 'react-native-svg';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import DeliveryTruckIcon from '../../Components/DeliveryTruckIcon';
 import DepotPointIcon from '../../Components/DepoPointIcon';
 import PickupPointIcon from '../../Components/PickupPointIcon';
 import socket from '../../services/socketService';
+import API_URL from '../../services/apiConfig';
 
 // Optional: if you have `react-native-maps` installed, uncomment below
 // import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -34,7 +36,7 @@ export default function DeliveryTrackingScreen({ navigation, route }) {
   const deliveryTitle = route?.params?.title || 'Livraison A';
   const statusLabel = route?.params?.status || 'En cours';
   const [mission, setMission] = useState(null)
-  const {authData} = useAuth();
+  const {authData, logout} = useAuth();
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [routeMission , setRouteMission] =useState(null);
@@ -80,7 +82,7 @@ useEffect(() => {
       return;
     }
     // retrait de la commande 
-      axios.get(`http://192.168.1.67:3000/api/location/location/${id}`,{headers: {accessToken:authData.accessToken} })
+      axios.get(`${API_URL}/location/location/${id}`,{headers: {accessToken:authData.accessToken} }).catch((e) => retryRequest(e, logout))
       .then( (response)=>{
         if(response.data)
         {
@@ -96,10 +98,10 @@ useEffect(() => {
         }
 
         // la route a besoin de la position du livreur (req.query côté backend)
-        return axios.get(`http://192.168.1.67:3000/api/location/mission/${id}`,{
+        return axios.get(`${API_URL}/location/mission/${id}`,{
           headers:{accessToken:authData.accessToken},
           params:{ latitude: livreur_latitude, longitude: livreur_longitude },
-        })
+        }).catch((e) => retryRequest(e, logout))
         .then( (response)=>{
           if(response.data)
           {
@@ -117,9 +119,9 @@ useEffect(() => {
       })
       .finally(() => setIsLoading(false));
 
-      axios.get(`http://192.168.1.67:3000/api/commandes/${id}`, { headers: {
+      axios.get(`${API_URL}/commandes/${id}`, { headers: {
         accessToken: authData.accessToken
-      }}).then((response)=>{
+      }}).catch((e) => retryRequest(e, logout)).then((response)=>{
         console.log("getting data succesfully");
         setSuivisEtat([
   { key: 'assigned', label: 'Livreur assigné', completed: ['assignee', 'en_retrait', 'recuperee', 'livree'].includes(response.data.Statut)},

@@ -25,10 +25,12 @@ import {
 } from 'lucide-react-native';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 
 import MapView from 'react-native-maps';
 import { coords } from '../../services/LocationService';
 import { adresssToCoords } from '../../services/LocationService';
+import API_URL from '../../services/apiConfig';
 
 // Valeurs de l'ENUM type_commande côté backend
 const DELIVERY_TYPES = ['restaurant', 'pharmacie', 'colis', 'courses'];
@@ -59,7 +61,7 @@ export default function CreateOrderScreen({ navigation }) {
   // Placeholder modal state until you wire your map API
   const [mapTarget, setMapTarget] = useState(null); // 'pickup' | 'dropoff' | null
 
-  const {authData} = useAuth()
+  const {authData, logout} = useAuth()
 
   const handleOpenMapPicker = (target) => {
     setMapTarget(target);
@@ -114,7 +116,7 @@ export default function CreateOrderScreen({ navigation }) {
     codePostal: postalCode,
     };
 
-    axios.post(`http://192.168.1.67:3000/api/commandes`, payload, {headers: {accessToken: authData?.accessToken}})
+    axios.post(`${API_URL}/commandes`, payload, {headers: {accessToken: authData?.accessToken}}).catch((e) => retryRequest(e, logout))
       .then((response)=>{
         console.log('created successfully');
         navigation.goBack()

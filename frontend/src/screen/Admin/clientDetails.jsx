@@ -23,6 +23,7 @@ import AdminHeader from '../../Components/AdminHeader';
 import axios from 'axios';
 
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import API_URL from '../../services/apiConfig';
 
 
@@ -55,7 +56,7 @@ function InfoField({ label, value, icon: Icon }) {
 
 export default function ClientDetails({ route, navigation }) {
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   const token = authData?.accessToken;
 
@@ -101,7 +102,7 @@ export default function ClientDetails({ route, navigation }) {
 
             signal: controller.signal,
           }
-        );
+        ).catch((e) => retryRequest(e, logout));
 
         if (controller.signal.aborted) return;
 

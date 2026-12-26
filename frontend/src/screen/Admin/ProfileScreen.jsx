@@ -29,6 +29,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import API_URL from '../../services/apiConfig';
 
 export default function ProfileScreen({ navigation }) {
@@ -73,7 +74,7 @@ export default function ProfileScreen({ navigation }) {
             timeout: 15000,
             signal: controller.signal,
           }
-        );
+        ).catch((e) => retryRequest(e, logout));
 
         if (controller.signal.aborted) return;
 
@@ -157,7 +158,7 @@ export default function ProfileScreen({ navigation }) {
           },
           timeout: 15000,
         }
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       Alert.alert(
         'Succès',
@@ -233,7 +234,7 @@ export default function ProfileScreen({ navigation }) {
           },
           timeout: 15000,
         }
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       setProfileData(previous => ({
         ...previous,

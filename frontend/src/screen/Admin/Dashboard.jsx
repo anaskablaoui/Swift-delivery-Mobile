@@ -27,6 +27,7 @@ import {
 import axios from 'axios';
 
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 import API_URL from '../../services/apiConfig';
 
 // Carte statistique
@@ -184,7 +185,7 @@ export default function DashboardScreen() {
                 timeout: 15000,
               }
 
-            ),
+            ).catch((e) => retryRequest(e, logout)),
 
             axios.get(
 
@@ -198,7 +199,7 @@ export default function DashboardScreen() {
                 timeout: 15000,
               }
 
-            ),
+            ).catch((e) => retryRequest(e, logout)),
 
           ]);
 

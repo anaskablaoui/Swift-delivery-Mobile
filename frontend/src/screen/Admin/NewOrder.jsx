@@ -28,6 +28,7 @@ import {
 
 import axios from 'axios';
 import { useAuth } from '../../Context/authContext';
+import { retryRequest } from '../../services/retryRequest';
 
 import MapView from 'react-native-maps';
 
@@ -79,7 +80,7 @@ export default function CreateOrderScreen({ navigation }) {
   const [mapTarget, setMapTarget] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  const { authData } = useAuth();
+  const { authData, logout } = useAuth();
 
   const token = authData?.accessToken;
 
@@ -266,7 +267,7 @@ export default function CreateOrderScreen({ navigation }) {
           },
           timeout: 15000,
         }
-      );
+      ).catch((e) => retryRequest(e, logout));
 
       console.log('Commande créée avec succès');
 
