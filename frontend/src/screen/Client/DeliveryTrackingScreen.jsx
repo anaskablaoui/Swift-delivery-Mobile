@@ -22,6 +22,7 @@ import { useAuth } from '../../Context/authContext';
 import DeliveryTruckIcon from '../../Components/DeliveryTruckIcon';
 import DepotPointIcon from '../../Components/DepoPointIcon';
 import PickupPointIcon from '../../Components/PickupPointIcon';
+import socket from '../../services/socketService';
 
 // Optional: if you have `react-native-maps` installed, uncomment below
 // import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -38,6 +39,38 @@ export default function DeliveryTrackingScreen({ navigation, route }) {
   const [isLoading, setIsLoading] = useState(true);
   const [routeMission , setRouteMission] =useState(null);
   const [suivisEtat, setSuivisEtat] = useState([]);
+useEffect(() => {
+
+    socket.on("connect", () => {
+        console.log("Mission connected to socket");
+    });
+
+    socket.on("disconnect", () => {
+        console.log("Mission disconnected");
+    });
+
+    return () => {
+        socket.off("connect");
+        socket.off("disconnect");
+    };
+
+}, []);
+
+useEffect(() => {
+    socket.on("locationUpdated", (data) => {
+
+        if (Number(data.missionId) !== Number(id)) {
+            return;
+        }
+
+        console.log("Location received:", data);
+
+    });
+
+    return () => {
+        socket.off("locationUpdated");
+    };
+}, [id])
 
    useEffect(()=>{
     if (!id) return;

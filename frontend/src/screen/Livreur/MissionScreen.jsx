@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   StatusBar,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -24,6 +25,19 @@ import DepotPointIcon from '../../Components/DepoPointIcon';
 import PickupPointIcon from '../../Components/PickupPointIcon';
 import { coords } from '../../services/LocationService';
 import { haversineFormula } from '../../services/haversineService';
+import socket from '../../services/socketService';
+import API_URL from '../../services/apiConfig';
+import { errorMessage as getErrorMessage } from '../../utils/errorMessage';
+import { useLivreurData } from '../../Context/LivreurDataContext';
+import StatusBadge from '../../Components/Livreur/StatusBadge';
+import MissionActions, { MISSION_ACTIONS, canManageMission } from '../../Components/Livreur/MissionActions';
+
+// Même enchaînement que PUT /commandes/mission/:id côté backend
+const NEXT_STATUT = {
+  assignee: 'en_retrait',
+  en_retrait: 'recuperee',
+  recuperee: 'livree',
+};
 
 // Optional: if you have `react-native-maps` installed, uncomment below
 // import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -39,10 +53,37 @@ export default function MissionScreen({ navigation, route }) {
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [routeMission , setRouteMission] =useState([]);
-  const [suivisEtat, setSuivisEtat] = useState([]);
+  const [statut, setStatut] = useState(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const { invalidateData } = useLivreurData();
   const [myLocation, setMyLocation] = useState(null);
   const [isLocationReady, setIsLocationReady] = useState(false);
 
+  // Nouvelle commande : on oublie le statut de la précédente
+  useEffect(() => {
+    setStatut(null);
+  }, [id]);
+
+  useEffect(() => {
+
+    socket.on("connect", () => {
+        console.log("Mission connected to socket");
+    });
+
+    socket.on("disconnect", () => {
+        console.log("Mission disconnected");
+    });
+
+    // une seule connexion pour toute la durée de l'écran
+    socket.connect();
+
+    return () => {
+        socket.off("connect");
+        socket.off("disconnect");
+        socket.close();
+    };
+
+}, []);
 useEffect(() => {
   let subscription;
 
@@ -114,11 +155,7 @@ useEffect(() => {
         accessToken: authData.accessToken
       }}).then((response)=>{
         console.log("getting data succesfully");
-        setSuivisEtat([
-  { key: 'assigned', label: 'Livreur assigné', completed: ['assignee', 'en_retrait', 'recuperee', 'livree'].includes(response.data.Statut)},
-  { key: 'picked_up', label: 'Commande retrait', completed:['recuperee', 'livree'].includes(response.data.Statut)},
-  { key: 'delivered', label: 'Commande livrée', completed: response.data.Statut === 'livree' },
-])
+        setStatut(response.data.Statut);
         setErrorMessage('');
         
       }).catch((e)=>{
@@ -126,7 +163,18 @@ useEffect(() => {
         setErrorMessage('erreur de recuperation de commmandes')
       }).finally(()=>{setIsLoading(false)});
 
-       
+      socket.emit("driverLocation",{
+        missionId:id,
+        latitude:myLocation.latitude,
+        longitude:myLocation.longitude,
+        route: {
+            routes: [{
+                geometry: {
+                    coordinates: routeMission
+                }
+            }]
+        }
+      })
   },[isLocationReady, myLocation, id, authData?.accessToken])
   
  
@@ -135,6 +183,36 @@ useEffect(() => {
   longitude: lng,
 }));
 console.log(coordone)
+
+  const suivisEtat = statut ? [
+    { key: 'assigned', label: 'Livreur assigné', completed: ['assignee', 'en_retrait', 'recuperee', 'livree'].includes(statut) },
+    { key: 'picked_up', label: 'Commande retrait', completed: ['recuperee', 'livree'].includes(statut) },
+    { key: 'delivered', label: 'Commande livrée', completed: statut === 'livree' },
+  ] : [];
+
+  const passerAuStatutSuivant = async () => {
+    setIsUpdating(true);
+    try {
+      await axios.put(`${API_URL}/commandes/mission/${id}`, {}, {
+        headers: { accessToken: authData?.accessToken },
+      });
+      setStatut(NEXT_STATUT[statut]);
+      invalidateData();
+    } catch (e) {
+      Alert.alert('Erreur', getErrorMessage(e));
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const confirmerStatutSuivant = () => {
+    const action = MISSION_ACTIONS[statut];
+    if (!action || isUpdating) return;
+    Alert.alert(action.label, action.confirmation, [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Confirmer', onPress: passerAuStatutSuivant },
+    ]);
+  };
 
 
   return (
@@ -146,9 +224,7 @@ console.log(coordone)
         {/* Header: Title + Status Badge */}
         <View style={styles.headerRow}>
           <Text style={styles.screenTitle}>{deliveryTitle}</Text>
-          <View style={styles.statusPill}>
-            <Text style={styles.statusText}>{statusLabel}</Text>
-          </View>
+          <StatusBadge status={statut || statusLabel} />
         </View>
 
         {/* Segmented Switcher: Information / Suivre (Active) */}
@@ -288,6 +364,17 @@ console.log(coordone)
               })}
             </View>
           </View>
+
+          {/* Passage au statut suivant (masqué une fois livrée ou annulée) */}
+          {canManageMission(statut) && (
+            <View style={styles.actionContainer}>
+              <MissionActions
+                status={statut}
+                busy={isUpdating}
+                onAction={confirmerStatutSuivant}
+              />
+            </View>
+          )}
         </View>
       </View>
     </SafeAreaView>
@@ -331,19 +418,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.5,
-  },
-  statusPill: {
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 16,
-  },
-  statusText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#B45309',
   },
   segmentContainer: {
     flexDirection: 'row',
@@ -416,6 +490,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  actionContainer: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 12,
+    paddingBottom: 14,
   },
   courierBadge: {
     width: 40,
